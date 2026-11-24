@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { deleteCompletion, fetchEmployee } from '../lib/api';
 import RecordsTable from '../components/RecordsTable';
-import { statusTone } from '../lib/training';
+import StatStrip from '../components/StatStrip';
 import { useI18n } from '../i18n/LanguageProvider';
 
 export default function EmployeeDetailPage({ canRemoveCourses = false }) {
@@ -64,7 +64,7 @@ export default function EmployeeDetailPage({ canRemoveCourses = false }) {
   const summary = data?.summary || {};
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <Link to="/employees" className="text-xs text-cl-muted hover:text-cl-fg">
@@ -93,27 +93,22 @@ export default function EmployeeDetailPage({ canRemoveCourses = false }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-        {[
+      <StatStrip
+        items={[
           [t('stats.total'), summary.total],
           [t('stats.valid'), summary.valid],
           [t('stats.required'), summary.assigned],
           [t('stats.expiring30d'), summary.expiringSoon],
           [t('stats.expired'), summary.expired],
-        ].map(([label, value]) => (
-          <div key={label} className="cl-card p-4">
-            <div className="text-xs uppercase tracking-wider text-cl-muted mb-2">{label}</div>
-            <div className="text-2xl font-semibold text-cl-fg">{value ?? 0}</div>
-          </div>
-        ))}
-      </div>
+        ]}
+      />
 
       {employee.trainingFolderWebUrl && (
         <a
           href={employee.trainingFolderWebUrl}
           target="_blank"
           rel="noreferrer"
-          className={`cl-badge ${statusTone('completed')}`}
+          className="cl-btn-ghost text-xs"
         >
           {t('employee.openSharePoint')}
         </a>

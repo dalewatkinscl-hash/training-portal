@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { statusTone } from '../lib/training';
+import StatusBadge from './StatusBadge';
 import { useI18n } from '../i18n/LanguageProvider';
 
 export default function RecordsTable({
@@ -8,6 +8,7 @@ export default function RecordsTable({
   canRemove = false,
   removingId = '',
   onRemove,
+  flagRequired = false,
 }) {
   const { t, formatDate, formatStatus, formatSource } = useI18n();
   const [confirmingId, setConfirmingId] = useState('');
@@ -20,7 +21,7 @@ export default function RecordsTable({
 
   if (!completions?.length) {
     return (
-      <div className="cl-card p-8 text-center text-cl-muted text-sm">{emptyLabel || t('records.empty')}</div>
+      <div className="cl-card p-4 text-center text-cl-muted text-sm">{emptyLabel || t('records.empty')}</div>
     );
   }
 
@@ -31,33 +32,44 @@ export default function RecordsTable({
       <div className="overflow-x-auto">
         <table className="min-w-full text-sm">
           <thead>
-            <tr className="text-left text-xs uppercase tracking-wider text-cl-muted border-b border-cl-border">
-              <th className="px-4 py-3 font-medium">{t('common.course')}</th>
-              <th className="px-4 py-3 font-medium">{t('common.completed')}</th>
-              <th className="px-4 py-3 font-medium">{t('common.expires')}</th>
-              <th className="px-4 py-3 font-medium">{t('common.status')}</th>
-              <th className="px-4 py-3 font-medium">{t('common.source')}</th>
-              <th className="px-4 py-3 font-medium">{t('common.certificate')}</th>
-              {showAction && <th className="px-4 py-3 font-medium">{t('common.action')}</th>}
-              {canRemove && <th className="px-4 py-3 font-medium text-right">{t('common.remove')}</th>}
+            <tr className="text-left text-[11px] uppercase tracking-wider text-cl-muted border-b border-cl-border">
+              <th className="px-3 py-2 font-medium">{t('common.course')}</th>
+              <th className="px-3 py-2 font-medium">{t('common.completed')}</th>
+              <th className="px-3 py-2 font-medium">{t('common.expires')}</th>
+              <th className="px-3 py-2 font-medium">{t('common.status')}</th>
+              <th className="px-3 py-2 font-medium">{t('common.source')}</th>
+              <th className="px-3 py-2 font-medium">{t('common.certificate')}</th>
+              {showAction && <th className="px-3 py-2 font-medium">{t('common.action')}</th>}
+              {canRemove && <th className="px-3 py-2 font-medium text-right">{t('common.remove')}</th>}
             </tr>
           </thead>
           <tbody>
             {completions.map((item) => {
               const confirming = confirmingId === item.id;
               const removing = removingId === item.id;
+              const required = flagRequired && item.status === 'assigned';
               return (
-                <tr key={item.id} className="border-b border-cl-border/60 last:border-0 hover:bg-white/[0.02]">
-                  <td className="px-4 py-3">
+                <tr key={item.id} className="border-b border-cl-border last:border-0 hover:bg-white/[0.02]">
+                  <td className={`px-3 py-2 ${required ? 'border-l-2 border-l-cl-accent' : ''}`}>
                     <div className="font-medium text-cl-fg">{item.courseTitle}</div>
+                    {required && (
+                      <div className="text-xs mt-0.5" style={{ color: 'var(--cl-accent)' }}>
+                        {t('status.required')}
+                      </div>
+                    )}
                     {item.courseCode && (
-                      <div className="text-xs text-cl-muted mt-0.5">{item.courseCode}</div>
+                      <div className="font-mono text-xs text-cl-muted mt-0.5">{item.courseCode}</div>
+                    )}
+                    {String(item.sourceExternalId || '').startsWith('training-request:') && item.loggedByName && (
+                      <div className="text-xs text-cl-muted mt-0.5">
+                        {t('requests.completedBy', { name: item.loggedByName })}
+                      </div>
                     )}
                     {item.courseLevel > 1 && (
                       <div className="text-xs text-cl-muted mt-0.5">{t('common.level', { level: item.courseLevel })}</div>
                     )}
                     {item.coveredByCourseTitle && (
-                      <div className="text-xs text-sky-300/90 mt-0.5">
+                      <div className="text-xs text-cl-muted mt-0.5">
                         {item.coveredByLevel
                           ? t('common.coveredByLevel', { title: item.coveredByCourseTitle, level: item.coveredByLevel })
                           : t('common.coveredBy', { title: item.coveredByCourseTitle })}
@@ -67,19 +79,19 @@ export default function RecordsTable({
                       <div className="text-xs text-cl-muted mt-0.5">{item.employeeName}</div>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-cl-muted whitespace-nowrap">{formatDate(item.completedAt)}</td>
-                  <td className="px-4 py-3 text-cl-muted whitespace-nowrap">{formatDate(item.expiresAt)}</td>
-                  <td className="px-4 py-3">
-                    <span className={`cl-badge ${statusTone(item.status)}`}>{formatStatus(item.status)}</span>
+                  <td className="px-3 py-2 font-mono text-xs text-cl-muted whitespace-nowrap tabular-nums">{formatDate(item.completedAt)}</td>
+                  <td className="px-3 py-2 font-mono text-xs text-cl-muted whitespace-nowrap tabular-nums">{formatDate(item.expiresAt)}</td>
+                  <td className="px-3 py-2">
+                    <StatusBadge status={item.status}>{formatStatus(item.status)}</StatusBadge>
                   </td>
-                  <td className="px-4 py-3 text-cl-muted">{formatSource(item.source)}</td>
-                  <td className="px-4 py-3">
+                  <td className="px-3 py-2 text-cl-muted">{formatSource(item.source)}</td>
+                  <td className="px-3 py-2">
                     {item.sharePointWebUrl ? (
                       <a
                         href={item.sharePointWebUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-cl-accent hover:text-cl-accent-bright"
+                        className="text-cl-fg underline underline-offset-2 hover:text-white"
                       >
                         {t('common.open')}
                       </a>
@@ -90,7 +102,7 @@ export default function RecordsTable({
                     )}
                   </td>
                   {showAction && (
-                    <td className="px-4 py-3 whitespace-nowrap">
+                    <td className="px-3 py-2 whitespace-nowrap">
                       {item.conductAssessmentUrl ? (
                         <a
                           href={item.conductAssessmentUrl}
@@ -113,7 +125,7 @@ export default function RecordsTable({
                     </td>
                   )}
                   {canRemove && (
-                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                    <td className="px-3 py-2 text-right whitespace-nowrap">
                       {confirming ? (
                         <div className="flex gap-2 justify-end">
                           <button

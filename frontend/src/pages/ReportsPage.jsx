@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { fetchCourseCompletionReport, fetchCourses } from '../lib/api';
-import { statusTone } from '../lib/training';
+import StatStrip from '../components/StatStrip';
+import StatusBadge from '../components/StatusBadge';
 import { useI18n } from '../i18n/LanguageProvider';
 
 function ReportTable({
@@ -14,7 +15,7 @@ function ReportTable({
 }) {
   if (!rows.length) {
     return (
-      <div className="cl-card p-8 text-center text-cl-muted text-sm">{emptyLabel}</div>
+      <div className="cl-card p-4 text-center text-cl-muted text-sm">{emptyLabel}</div>
     );
   }
 
@@ -38,7 +39,7 @@ function ReportTable({
                   {row.employeeUid ? (
                     <Link
                       to={`/employees/${encodeURIComponent(row.employeeUid)}`}
-                      className="font-medium text-cl-fg hover:text-cl-accent-bright"
+                      className="font-medium text-cl-fg hover:underline"
                     >
                       {row.employeeName || t('common.unnamed')}
                     </Link>
@@ -49,7 +50,7 @@ function ReportTable({
                     <div className="text-xs text-cl-muted mt-0.5">{row.employeeEmail}</div>
                   )}
                   {row.coveredByCourseTitle && (
-                    <div className="text-xs text-sky-300/90 mt-0.5">
+                    <div className="text-xs text-cl-muted mt-0.5">
                       {row.coveredByLevel
                         ? t('common.coveredByLevel', {
                             title: row.coveredByCourseTitle,
@@ -61,9 +62,9 @@ function ReportTable({
                 </td>
                 <td className="px-4 py-3 text-cl-muted whitespace-nowrap">{row.department || '—'}</td>
                 <td className="px-4 py-3">
-                  <span className={`cl-badge ${statusTone(row.status === 'missing' ? '' : row.status)}`}>
+                  <StatusBadge status={row.status === 'missing' ? '' : row.status}>
                     {row.status === 'missing' ? t('reports.notTaken') : formatStatus(row.status)}
-                  </span>
+                  </StatusBadge>
                 </td>
                 {showDates && (
                   <td className="px-4 py-3 text-cl-muted whitespace-nowrap">{formatDate(row.completedAt)}</td>
@@ -388,7 +389,7 @@ export default function ReportsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div>
         <h2 className="text-xl font-semibold text-cl-fg">{t('reports.title')}</h2>
         <p className="text-sm text-cl-muted mt-1">{t('reports.subtitle')}</p>
@@ -447,7 +448,7 @@ export default function ReportsPage() {
       {error && <p className="text-rose-300 text-sm">{error}</p>}
 
       {!courseId && !loading && (
-        <div className="cl-card p-8 text-center text-cl-muted text-sm">{t('reports.pickCourse')}</div>
+        <div className="cl-card p-4 text-center text-cl-muted text-sm">{t('reports.pickCourse')}</div>
       )}
 
       {courseId && totals && (
@@ -459,18 +460,13 @@ export default function ReportsPage() {
                 <p className="text-xs text-cl-muted mt-1">{t('common.level', { level: course.level })}</p>
               )}
             </div>
-            <div className="grid grid-cols-3 gap-3">
-              {[
+            <StatStrip
+              items={[
                 [t('reports.totalStaff'), totals.employees],
                 [t('reports.completedCount'), totals.completed],
                 [t('reports.outstandingCount'), totals.outstanding],
-              ].map(([label, value]) => (
-                <div key={label} className="cl-card px-4 py-3 min-w-[7rem]">
-                  <div className="text-[10px] uppercase tracking-wider text-cl-muted mb-1">{label}</div>
-                  <div className="text-xl font-semibold text-cl-fg">{value ?? 0}</div>
-                </div>
-              ))}
-            </div>
+              ]}
+            />
           </div>
 
           <section className="space-y-3">

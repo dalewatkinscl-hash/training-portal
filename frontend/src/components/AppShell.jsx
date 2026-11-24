@@ -1,17 +1,16 @@
 import { NavLink } from 'react-router-dom';
 import { LogOut } from 'lucide-react';
 import AmbientBackground from './AmbientBackground';
-import DigitalClock from './DigitalClock';
 import LanguageMenu from './LanguageMenu';
 import PortalMenu from './PortalMenu';
 import { useI18n } from '../i18n/LanguageProvider';
 import { canAdmin, canTrain } from '../lib/training';
 
 const linkClass = ({ isActive }) =>
-  `px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+  `px-2.5 py-1.5 text-sm border-b-2 transition-colors ${
     isActive
-      ? 'bg-cl-accent/20 text-[#c7cbf5] border border-cl-accent/40'
-      : 'text-cl-muted hover:text-cl-fg hover:bg-white/[0.04] border border-transparent'
+      ? 'text-cl-fg border-cl-accent font-medium'
+      : 'text-cl-muted border-transparent hover:text-cl-fg'
   }`;
 
 export default function AppShell({ portalUser, role, canRequestTraining = false, onLogout, children }) {
@@ -25,29 +24,28 @@ export default function AppShell({ portalUser, role, canRequestTraining = false,
     <div className="min-h-screen relative">
       <AmbientBackground />
       <header className="cl-header">
-        <div className="max-w-7xl mx-auto px-4 py-3 grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-center gap-3">
+        <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-[10px] font-mono uppercase tracking-[0.18em] text-cl-accent">{t('shell.brand')}</p>
+            <p className="text-[11px] uppercase tracking-wider text-cl-muted">{t('shell.brand')}</p>
             <h1 className="text-lg font-semibold text-cl-fg leading-tight">{t('shell.title')}</h1>
             <p className="text-xs text-cl-muted">
               {portalUser?.fullName || portalUser?.email} · {roleLabel}
             </p>
           </div>
-          <DigitalClock />
           <div className="flex items-center gap-2 flex-wrap justify-end">
             <LanguageMenu />
             <PortalMenu user={portalUser} />
             <button
               type="button"
               onClick={onLogout}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-cl-border text-sm text-cl-muted hover:text-cl-fg hover:bg-white/[0.04]"
+              className="cl-btn-ghost text-cl-muted"
             >
               <LogOut className="w-4 h-4" />
               {t('shell.logout')}
             </button>
           </div>
         </div>
-        <nav className="max-w-7xl mx-auto px-4 pb-3 flex gap-2 flex-wrap">
+        <nav className="max-w-7xl mx-auto px-4 flex gap-1 flex-wrap">
           <NavLink to="/" end className={linkClass}>
             {t('nav.myRecords')}
           </NavLink>
@@ -93,7 +91,7 @@ export default function AppShell({ portalUser, role, canRequestTraining = false,
           )}
         </nav>
       </header>
-      <main className="relative z-10 max-w-[1600px] mx-auto px-4 py-6 animate-fade-in">{children}</main>
+      <main className="relative z-10 max-w-[1600px] mx-auto px-4 py-4">{children}</main>
     </div>
   );
 }

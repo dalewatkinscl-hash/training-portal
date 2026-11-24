@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { fetchDashboard } from '../lib/api';
 import RecordsTable from '../components/RecordsTable';
+import StatStrip from '../components/StatStrip';
 import { useI18n } from '../i18n/LanguageProvider';
 
 export default function DashboardPage() {
@@ -31,7 +32,7 @@ export default function DashboardPage() {
   if (error) return <p className="text-rose-300 text-sm">{error}</p>;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div>
         <h2 className="text-xl font-semibold text-cl-fg">{t('dashboard.title')}</h2>
         <p className="text-sm text-cl-muted mt-1">
@@ -39,19 +40,14 @@ export default function DashboardPage() {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {[
+      <StatStrip
+        items={[
           [t('dashboard.activeCourses'), data.coursesActive],
           [t('dashboard.completions'), data.completionsTotal],
           [t('stats.expiring30d'), data.expiringSoon],
           [t('stats.expired'), data.expired],
-        ].map(([label, value]) => (
-          <div key={label} className="cl-card p-4">
-            <div className="text-xs uppercase tracking-wider text-cl-muted mb-2">{label}</div>
-            <div className="text-2xl font-semibold text-cl-fg">{value ?? 0}</div>
-          </div>
-        ))}
-      </div>
+        ]}
+      />
 
       <div>
         <h3 className="text-sm font-semibold text-cl-fg mb-3">{t('dashboard.recent')}</h3>

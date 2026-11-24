@@ -1,29 +1,28 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Clock3, GraduationCap, ListChecks } from 'lucide-react';
-import { fetchMyRecords } from '../lib/api';
+import { fetchMyRecords, fetchMyTeam } from '../lib/api';
 import RecordsTable from '../components/RecordsTable';
-import { statusTone } from '../lib/training';
+import StaffRecordTabs from '../components/StaffRecordTabs';
+import StatStrip from '../components/StatStrip';
+import StatusBadge from '../components/StatusBadge';
 import { useI18n } from '../i18n/LanguageProvider';
 
-function Stat({ icon: Icon, label, value, tone = 'default' }) {
-  const tones = {
-    default: 'text-cl-fg',
-    good: 'text-emerald-300',
-    warn: 'text-amber-200',
-    bad: 'text-rose-300',
-  };
-  return (
-    <div className="cl-card p-4">
-      <div className="flex items-center gap-2 text-cl-muted text-xs uppercase tracking-wider mb-2">
-        <Icon className="w-3.5 h-3.5" />
-        {label}
-      </div>
-      <div className={`text-2xl font-semibold ${tones[tone]}`}>{value}</div>
-    </div>
-  );
+function orderRecords(items) {
+  return [...items].sort((a, b) => {
+    const requiredRank = (item) => (item.status === 'assigned' ? 0 : 1);
+    const byRequired = requiredRank(a) - requiredRank(b);
+    if (byRequired) return byRequired;
+    if (a.status === 'assigned') {
+      return String(a.courseTitle || '').localeCompare(String(b.courseTitle || ''), undefined, {
+        sensitivity: 'base',
+      });
+    }
+    const aDate = a.completedAt || a.expiresAt || a.createdAt || '';
+    const bDate = b.completedAt || b.expiresAt || b.createdAt || '';
+    return String(bDate).localeCompare(String(aDate));
+  });
 }
 
-export default function MyRecordsPage() {
+function RecordsBody({ employeeUid }) {
   const { t, formatDate, formatStatus } = useI18n();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -34,11 +33,15 @@ export default function MyRecordsPage() {
     (async () => {
       try {
         setLoading(true);
-        const response = await fetchMyRecords();
+        setError('');
+        const response = await fetchMyRecords(employeeUid);
         if (!response.ok) throw new Error(response.error || 'Failed to load records.');
         if (!cancelled) setData(response);
       } catch (err) {
-        if (!cancelled) setError(err.message || 'Failed to load records.');
+        if (!cancelled) {
+          setData(null);
+          setError(err.message || 'Failed to load records.');
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -46,57 +49,46 @@ export default function MyRecordsPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [employeeUid]);
 
+  const completions = useMemo(() => orderRecords(data?.completions || []), [data]);
   const renewals = useMemo(
-    () => (data?.completions || []).filter((item) => item.assessmentUrl),
-    [data],
+    () => completions.filter((item) => item.assessmentUrl),
+    [completions],
   );
   const conductRenewals = useMemo(
-    () => (data?.completions || []).filter((item) => item.conductAssessmentUrl),
-    [data],
+    () => completions.filter((item) => item.conductAssessmentUrl),
+    [completions],
   );
   const trainerLedRenewals = useMemo(
-    () => (data?.completions || []).filter(
+    () => completions.filter(
       (item) => item.trainerLed && !item.assessmentUrl && !item.conductAssessmentUrl,
     ),
-    [data],
+    [completions],
   );
-
-  if (loading) {
-    return <p className="text-cl-muted text-sm">{t('myRecords.loading')}</p>;
-  }
-
-  if (error) {
-    return <p className="text-rose-300 text-sm">{error}</p>;
-  }
-
   const summary = data?.summary || {};
 
-  return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-semibold text-cl-fg">{t('myRecords.title')}</h2>
-        <p className="text-sm text-cl-muted mt-1">
-          {t('myRecords.subtitle')}
-        </p>
-      </div>
+  if (loading) return <p className="text-sm text-cl-muted">{t('myRecords.loading')}</p>;
+  if (error) return <p className="text-sm text-rose-300">{error}</p>;
+  if (!data) return null;
 
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-        <Stat icon={GraduationCap} label={t('stats.total')} value={summary.total ?? 0} />
-        <Stat icon={CheckCircle2} label={t('stats.valid')} value={summary.valid ?? 0} tone="good" />
-        <Stat icon={ListChecks} label={t('stats.required')} value={summary.assigned ?? 0} />
-        <Stat icon={Clock3} label={t('stats.expiring30d')} value={summary.expiringSoon ?? 0} tone="warn" />
-        <Stat icon={AlertTriangle} label={t('stats.expired')} value={summary.expired ?? 0} tone="bad" />
-      </div>
+  return (
+    <>
+      <StatStrip
+        items={[
+          [t('stats.total'), summary.total ?? 0],
+          [t('stats.valid'), summary.valid ?? 0],
+          [t('stats.required'), summary.assigned ?? 0],
+          [t('stats.expiring30d'), summary.expiringSoon ?? 0],
+          [t('stats.expired'), summary.expired ?? 0],
+        ]}
+      />
 
       {conductRenewals.length > 0 && (
-        <section className="cl-card p-5 space-y-3">
+        <section className="cl-card space-y-3 p-4">
           <div>
             <h3 className="text-sm font-semibold text-cl-fg">{t('myRecords.conductTitle')}</h3>
-            <p className="text-sm text-cl-muted mt-1">
-              {t('myRecords.conductBody')}
-            </p>
+            <p className="mt-1 text-sm text-cl-muted">{t('myRecords.conductBody')}</p>
           </div>
           <ul className="space-y-2">
             {conductRenewals.map((item) => (
@@ -106,19 +98,13 @@ export default function MyRecordsPage() {
               >
                 <div>
                   <div className="font-medium text-cl-fg">{item.courseTitle}</div>
-                  <div className="text-xs text-cl-muted mt-0.5 flex flex-wrap gap-2 items-center">
-                    <span className={`cl-badge ${statusTone(item.status)}`}>{formatStatus(item.status)}</span>
-                    {item.expiresAt ? (
-                      <span>{t('myRecords.dueOn', { date: formatDate(item.expiresAt) })}</span>
-                    ) : null}
-                    {item.assessmentQuizTitle && (
-                      <span>{t('myRecords.assessment', { title: item.assessmentQuizTitle })}</span>
-                    )}
+                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-cl-muted">
+                    <StatusBadge status={item.status}>{formatStatus(item.status)}</StatusBadge>
+                    {item.expiresAt ? <span>{t('myRecords.dueOn', { date: formatDate(item.expiresAt) })}</span> : null}
+                    {item.assessmentQuizTitle ? <span>{t('myRecords.assessment', { title: item.assessmentQuizTitle })}</span> : null}
                   </div>
                 </div>
-                <a href={item.conductAssessmentUrl} className="cl-btn-primary">
-                  {t('action.conductAssessment')}
-                </a>
+                <a href={item.conductAssessmentUrl} className="cl-btn-primary">{t('action.conductAssessment')}</a>
               </li>
             ))}
           </ul>
@@ -126,12 +112,10 @@ export default function MyRecordsPage() {
       )}
 
       {trainerLedRenewals.length > 0 && (
-        <section className="cl-card p-5 space-y-3">
+        <section className="cl-card space-y-3 p-4">
           <div>
             <h3 className="text-sm font-semibold text-cl-fg">{t('myRecords.trainerLedTitle')}</h3>
-            <p className="text-sm text-cl-muted mt-1">
-              {t('myRecords.trainerLedBody')}
-            </p>
+            <p className="mt-1 text-sm text-cl-muted">{t('myRecords.trainerLedBody')}</p>
           </div>
           <ul className="space-y-2">
             {trainerLedRenewals.map((item) => (
@@ -141,14 +125,10 @@ export default function MyRecordsPage() {
               >
                 <div>
                   <div className="font-medium text-cl-fg">{item.courseTitle}</div>
-                  <div className="text-xs text-cl-muted mt-0.5 flex flex-wrap gap-2 items-center">
-                    <span className={`cl-badge ${statusTone(item.status)}`}>{formatStatus(item.status)}</span>
-                    {item.expiresAt ? (
-                      <span>{t('myRecords.dueOn', { date: formatDate(item.expiresAt) })}</span>
-                    ) : null}
-                    {item.assessmentQuizTitle && (
-                      <span>{t('myRecords.assessment', { title: item.assessmentQuizTitle })}</span>
-                    )}
+                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-cl-muted">
+                    <StatusBadge status={item.status}>{formatStatus(item.status)}</StatusBadge>
+                    {item.expiresAt ? <span>{t('myRecords.dueOn', { date: formatDate(item.expiresAt) })}</span> : null}
+                    {item.assessmentQuizTitle ? <span>{t('myRecords.assessment', { title: item.assessmentQuizTitle })}</span> : null}
                   </div>
                 </div>
                 <span className="text-xs text-cl-muted">{t('myRecords.askTrainer')}</span>
@@ -159,12 +139,10 @@ export default function MyRecordsPage() {
       )}
 
       {renewals.length > 0 && (
-        <section className="cl-card p-5 space-y-3">
+        <section className="cl-card space-y-3 p-4">
           <div>
             <h3 className="text-sm font-semibold text-cl-fg">{t('myRecords.renewTitle')}</h3>
-            <p className="text-sm text-cl-muted mt-1">
-              {t('myRecords.renewBody')}
-            </p>
+            <p className="mt-1 text-sm text-cl-muted">{t('myRecords.renewBody')}</p>
           </div>
           <ul className="space-y-2">
             {renewals.map((item) => (
@@ -174,26 +152,128 @@ export default function MyRecordsPage() {
               >
                 <div>
                   <div className="font-medium text-cl-fg">{item.courseTitle}</div>
-                  <div className="text-xs text-cl-muted mt-0.5 flex flex-wrap gap-2 items-center">
-                    <span className={`cl-badge ${statusTone(item.status)}`}>{formatStatus(item.status)}</span>
-                    {item.expiresAt ? (
-                      <span>{t('myRecords.dueOn', { date: formatDate(item.expiresAt) })}</span>
-                    ) : null}
-                    {item.assessmentQuizTitle && (
-                      <span>{t('myRecords.assessment', { title: item.assessmentQuizTitle })}</span>
-                    )}
+                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-cl-muted">
+                    <StatusBadge status={item.status}>{formatStatus(item.status)}</StatusBadge>
+                    {item.expiresAt ? <span>{t('myRecords.dueOn', { date: formatDate(item.expiresAt) })}</span> : null}
+                    {item.assessmentQuizTitle ? <span>{t('myRecords.assessment', { title: item.assessmentQuizTitle })}</span> : null}
                   </div>
                 </div>
-                <a href={item.assessmentUrl} className="cl-btn-primary">
-                  {t('action.takeAssessment')}
-                </a>
+                <a href={item.assessmentUrl} className="cl-btn-primary">{t('action.takeAssessment')}</a>
               </li>
             ))}
           </ul>
         </section>
       )}
 
-      <RecordsTable completions={data?.completions || []} />
+      <RecordsTable completions={completions} flagRequired />
+    </>
+  );
+}
+
+export default function MyRecordsPage() {
+  const { t } = useI18n();
+  const [people, setPeople] = useState([]);
+  const [scope, setScope] = useState('');
+  const [teamError, setTeamError] = useState('');
+  const [teamLoaded, setTeamLoaded] = useState(false);
+  const [openId, setOpenId] = useState(null);
+  const [ownTally, setOwnTally] = useState({ expired: 0, expiringSoon: 0, required: 0 });
+  const [staffQuery, setStaffQuery] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const response = await fetchMyTeam();
+        if (!response.ok) throw new Error(response.error || t('myRecords.teamError'));
+        if (cancelled) return;
+        setPeople(Array.isArray(response.people) ? response.people : []);
+        setScope(response.scope || '');
+        setOwnTally({
+          expired: Number(response.self?.expired) || 0,
+          expiringSoon: Number(response.self?.expiringSoon) || 0,
+          required: Number(response.self?.required) || 0,
+        });
+      } catch (err) {
+        if (!cancelled) setTeamError(err.message || t('myRecords.teamError'));
+      } finally {
+        if (!cancelled) setTeamLoaded(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [t]);
+
+  const hasStaff = people.length > 0;
+  const visiblePeople = useMemo(() => {
+    const query = staffQuery.trim().toLowerCase();
+    if (!query) return people;
+    return people.filter((person) => (
+      [person.fullName, person.email, person.jobRole, person.department]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .includes(query)
+    ));
+  }, [people, staffQuery]);
+  const selected = people.find((person) => person.uid === openId);
+  const hint = scope === 'all'
+    ? t('myRecords.allHint')
+    : scope === 'director'
+      ? t('myRecords.directorHint')
+      : scope === 'manager' || scope === 'senior_manager'
+        ? t('myRecords.seniorHint')
+        : '';
+
+  function toggleSection(id) {
+    setOpenId((current) => (current === id ? null : id));
+  }
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h2 className="text-xl font-semibold text-cl-fg">
+          {selected ? selected.fullName : t('myRecords.title')}
+        </h2>
+        {(selected || openId === '') && (
+          <p className="mt-1 text-sm text-cl-muted">
+            {selected
+              ? t('myRecords.staffSubtitle', { name: selected.fullName })
+              : t('myRecords.subtitle')}
+          </p>
+        )}
+      </div>
+
+      {teamError ? <p className="text-sm text-rose-300">{teamError}</p> : null}
+
+      {hasStaff && (
+        <div className="space-y-3">
+          <input
+            className="cl-input"
+            value={staffQuery}
+            onChange={(event) => setStaffQuery(event.target.value)}
+            placeholder={t('myRecords.staffSearch')}
+          />
+          <StaffRecordTabs
+            people={visiblePeople}
+            openId={openId}
+            onToggle={toggleSection}
+            ownLabel={t('myRecords.ownTab')}
+            hint={hint}
+            ownTally={ownTally}
+            expiredLabel={t('status.expired')}
+            expiringLabel={t('status.expiringSoon')}
+            requiredLabel={t('status.required')}
+            renderRecords={(employeeUid) => <RecordsBody employeeUid={employeeUid} />}
+          />
+          {staffQuery.trim() && visiblePeople.length === 0 ? (
+            <p className="text-sm text-cl-muted">{t('myRecords.noStaffMatch')}</p>
+          ) : null}
+        </div>
+      )}
+
+      {teamLoaded && !hasStaff && <RecordsBody employeeUid="" />}
     </div>
   );
 }

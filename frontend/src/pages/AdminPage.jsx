@@ -305,7 +305,7 @@ export default function AdminPage() {
   if (loading) return <p className="text-cl-muted text-sm">{t('admin.loading')}</p>;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div>
         <h2 className="text-xl font-semibold text-cl-fg">{t('admin.title')}</h2>
         <p className="text-sm text-cl-muted mt-1">
@@ -313,7 +313,7 @@ export default function AdminPage() {
         </p>
       </div>
 
-      <section className="cl-card p-5 space-y-3">
+      <section className="cl-card p-4 space-y-3">
         <h3 className="text-sm font-semibold text-cl-fg">{t('admin.amendTitle')}</h3>
         <p className="text-sm text-cl-muted">
           {t('admin.amendBody')}
@@ -323,7 +323,7 @@ export default function AdminPage() {
         </Link>
       </section>
 
-      <section className="cl-card p-5 space-y-3">
+      <section className="cl-card p-4 space-y-3">
         <h3 className="text-sm font-semibold text-cl-fg">{t('admin.quizMapTitle')}</h3>
         <p className="text-sm text-cl-muted">
           {t('admin.quizMapBody')}
@@ -426,17 +426,17 @@ export default function AdminPage() {
       </section>
 
       {error && (
-        <div className="cl-card border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+        <div className="rounded-md border border-cl-border px-3 py-2 text-sm text-rose-200">
           {error}
         </div>
       )}
       {message && (
-        <div className="cl-card border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
+        <div className="rounded-md border border-cl-border px-3 py-2 text-sm text-cl-fg">
           {message}
         </div>
       )}
 
-      <section className="cl-card p-5 space-y-3">
+      <section className="cl-card p-4 space-y-3">
         <h3 className="text-sm font-semibold text-cl-fg">{t('admin.importTitle')}</h3>
         <p className="text-sm text-cl-muted">
           {t('admin.importBody')}
@@ -445,7 +445,7 @@ export default function AdminPage() {
           <input
             type="file"
             accept=".csv,text/csv"
-            className="text-sm text-cl-muted file:mr-3 file:rounded-lg file:border-0 file:bg-cl-accent/20 file:px-3 file:py-1.5 file:text-sm file:text-[#c7cbf5]"
+            className="text-sm text-cl-muted file:mr-3 file:rounded file:border file:border-cl-border file:bg-transparent file:px-2.5 file:py-1 file:text-sm file:text-cl-fg"
             onChange={async (event) => {
               const file = event.target.files?.[0];
               if (!file) return;
@@ -534,7 +534,7 @@ export default function AdminPage() {
         )}
       </section>
 
-      <section className="cl-card p-5 space-y-3">
+      <section className="cl-card p-4 space-y-3">
         <h3 className="text-sm font-semibold text-cl-fg">{t('admin.certsTitle')}</h3>
         <p className="text-sm text-cl-muted">
           {t('admin.certsBody')}
@@ -574,7 +574,7 @@ export default function AdminPage() {
         )}
       </section>
 
-      <section className="cl-card p-5 space-y-4">
+      <section className="cl-card p-4 space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h3 className="text-sm font-semibold text-cl-fg">{t('admin.mappingTitle')}</h3>

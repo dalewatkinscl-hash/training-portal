@@ -17,135 +17,152 @@
 
   *:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 2px var(--cl-bg-base), 0 0 0 4px rgba(94, 106, 210, 0.5);
+    box-shadow: 0 0 0 1px var(--cl-bg-base), 0 0 0 2px var(--cl-accent);
+  }
+
+  input[type='checkbox'],
+  input[type='radio'] {
+    accent-color: var(--cl-accent);
   }
 }
 
 @layer components {
   .cl-card {
-    background: linear-gradient(to bottom, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02));
+    background: var(--cl-bg-elevated);
     border: 1px solid var(--cl-border);
-    border-radius: 1rem;
-    box-shadow: var(--cl-shadow-card);
+    border-radius: 6px;
+    box-shadow: none;
   }
 
   .cl-btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded px-3 py-1.5 text-sm font-medium disabled:opacity-50;
     background: var(--cl-accent);
-    box-shadow: var(--cl-shadow-accent);
-    transition: background 200ms var(--cl-ease-out), transform 200ms var(--cl-ease-out);
+    color: var(--cl-accent-ink);
   }
 
   .cl-btn-primary:hover:not(:disabled) {
     background: var(--cl-accent-bright);
   }
 
-  .cl-btn-primary:active:not(:disabled) {
-    transform: scale(0.98);
-  }
-
   .cl-btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm border border-cl-border text-cl-fg hover:bg-white/[0.04];
+    @apply inline-flex items-center justify-center gap-2 rounded px-2.5 py-1.5 text-sm border border-cl-border text-cl-fg hover:bg-white/[0.04];
   }
 
   .cl-input {
-    @apply w-full rounded-lg px-3 py-2 text-sm;
+    @apply w-full rounded px-2.5 py-1.5 text-sm;
     color: var(--cl-foreground);
     background: var(--cl-input-bg);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    border: 1px solid var(--cl-border);
   }
 
   .cl-input:focus {
     outline: none;
     border-color: var(--cl-accent);
-    box-shadow: 0 0 0 3px var(--cl-accent-glow);
+    box-shadow: none;
   }
 
   .cl-header {
     @apply sticky top-0 z-30 border-b border-cl-border;
-    background: rgba(10, 10, 12, 0.85);
-    backdrop-filter: blur(16px) saturate(140%);
+    background: var(--cl-bg-base);
+  }
+
+  .cl-stat-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+    background: var(--cl-bg-elevated);
+    border: 1px solid var(--cl-border);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+
+  .cl-stat {
+    padding: 0.65rem 0.85rem;
+    border-right: 1px solid var(--cl-border);
+  }
+
+  .cl-stat:last-child {
+    border-right: 0;
+  }
+
+  .cl-stat-label {
+    font-size: 11px;
+    line-height: 1.2;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-weight: 500;
+    color: var(--cl-foreground-muted);
+  }
+
+  .cl-stat-value {
+    margin-top: 0.2rem;
+    font-size: 1.25rem;
+    line-height: 1.2;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--cl-foreground);
   }
 
   .language-menu-button {
-    @apply inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-cl-border text-sm text-cl-fg hover:bg-white/[0.04];
+    @apply inline-flex items-center gap-2 px-2.5 py-1.5 rounded border border-cl-border text-sm text-cl-fg hover:bg-white/[0.04];
   }
 
   .language-menu-list {
-    @apply fixed z-50 rounded-lg border border-white/20 p-1.5;
-    background: #16161c;
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+    @apply fixed z-50 rounded-md border border-cl-border p-1;
+    background: #141417;
+    box-shadow: none;
     max-height: min(70vh, 22rem);
     overflow-y: auto;
   }
 
   .portal-menu-divider {
     height: 1px;
-    margin: 0.2rem 0.45rem 0.35rem;
-    background: rgba(255, 255, 255, 0.1);
+    margin: 0.2rem 0.35rem;
+    background: var(--cl-border);
     list-style: none;
   }
 
   .language-menu-option {
-    @apply flex w-full items-center gap-2.5 rounded-md px-3 py-2.5 text-sm text-cl-fg;
-    min-height: 2.75rem;
+    @apply flex w-full items-center gap-2 rounded px-2.5 py-1.5 text-sm text-cl-fg no-underline;
+    min-height: 2rem;
   }
 
   .language-menu-option:hover,
   .language-menu-option:focus-visible {
-    @apply bg-white/[0.08];
+    background: var(--cl-surface-hover);
   }
 
   .language-menu-option.is-active {
-    color: #c7cbf5;
-    background: rgba(94, 106, 210, 0.28);
+    color: var(--cl-accent-ink);
+    background: var(--cl-accent);
   }
 
   .language-flag {
-    width: 1.35rem;
-    height: 0.9rem;
+    width: 1.15rem;
+    height: 0.78rem;
     border-radius: 2px;
     display: block;
     flex-shrink: 0;
-    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18);
   }
 
   .cl-badge {
-    @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium border;
+    @apply inline-flex items-center gap-1.5 text-xs font-medium text-cl-fg;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    padding: 0;
   }
 
-  .digital-clock {
-    @apply flex flex-col items-center justify-center min-w-[9.5rem] px-4 py-1.5 rounded-xl;
-    background: rgba(94, 106, 210, 0.08);
-    border: 1px solid rgba(94, 106, 210, 0.28);
-    box-shadow: inset 0 0 18px rgba(94, 106, 210, 0.12);
+  .cl-status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--cl-status-neutral);
+    flex-shrink: 0;
   }
 
-  .digital-clock-time {
-    @apply font-clock tabular-nums leading-none text-[1.65rem] tracking-[0.12em];
-    color: #c7cbf5;
-    text-shadow: 0 0 12px rgba(94, 106, 210, 0.55);
-  }
-
-  .digital-clock-sep {
-    animation: clockBlink 1s step-end infinite;
-  }
-
-  .digital-clock-date {
-    @apply mt-1 text-[10px] font-mono uppercase tracking-[0.16em] text-cl-muted;
-  }
-}
-
-@keyframes clockBlink {
-  50% {
-    opacity: 0.25;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .motion-safe\:animate-cl-float,
-  .motion-safe\:animate-cl-float-delayed,
-  .digital-clock-sep {
-    animation: none !important;
-  }
+  .cl-status-dot.is-valid { background: var(--cl-status-valid); }
+  .cl-status-dot.is-soon { background: var(--cl-status-soon); }
+  .cl-status-dot.is-expired { background: var(--cl-status-expired); }
+  .cl-status-dot.is-required { background: var(--cl-status-neutral); }
+  .cl-status-dot.is-failed { background: var(--cl-status-expired); }
 }

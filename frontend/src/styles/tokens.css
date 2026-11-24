@@ -1,31 +1,27 @@
-/* Linear / Modern design tokens — Country Lion portals */
+/* Country Lion operational surfaces. Accent is reserved for actions, active tabs, and focus. */
 :root {
-  --cl-bg-deep: #020203;
-  --cl-bg-base: #050506;
-  --cl-bg-elevated: #0a0a0c;
-  --cl-surface: rgba(255, 255, 255, 0.05);
-  --cl-surface-hover: rgba(255, 255, 255, 0.08);
+  --cl-bg-deep: #0c0c0e;
+  --cl-bg-base: #0c0c0e;
+  --cl-bg-elevated: #141417;
+  --cl-surface: #141417;
+  --cl-surface-hover: #1c1c21;
   --cl-foreground: #ededef;
   --cl-foreground-muted: #8a8f98;
-  --cl-foreground-subtle: rgba(255, 255, 255, 0.6);
-  --cl-accent: #5e6ad2;
-  --cl-accent-bright: #6872d9;
-  --cl-accent-glow: rgba(94, 106, 210, 0.3);
-  --cl-border: rgba(255, 255, 255, 0.06);
-  --cl-border-hover: rgba(255, 255, 255, 0.1);
-  --cl-border-accent: rgba(94, 106, 210, 0.3);
-  --cl-input-bg: #0f0f12;
+  --cl-foreground-subtle: rgba(237, 237, 239, 0.72);
+  --cl-accent: #e8a800;
+  --cl-accent-bright: #f0b429;
+  --cl-accent-ink: #1a1403;
+  --cl-accent-glow: rgba(232, 168, 0, 0.28);
+  --cl-border: #27272a;
+  --cl-border-hover: #3f3f46;
+  --cl-border-accent: #e8a800;
+  --cl-input-bg: #101013;
   --cl-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --cl-shadow-card:
-    0 0 0 1px rgba(255, 255, 255, 0.06),
-    0 2px 20px rgba(0, 0, 0, 0.4),
-    0 0 40px rgba(0, 0, 0, 0.2);
-  --cl-shadow-card-hover:
-    0 0 0 1px rgba(255, 255, 255, 0.1),
-    0 8px 40px rgba(0, 0, 0, 0.5),
-    0 0 80px rgba(94, 106, 210, 0.1);
-  --cl-shadow-accent:
-    0 0 0 1px rgba(94, 106, 210, 0.5),
-    0 4px 12px rgba(94, 106, 210, 0.3),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.2);
+  --cl-shadow-card: none;
+  --cl-shadow-card-hover: none;
+  --cl-shadow-accent: none;
+  --cl-status-valid: #8fceb0;
+  --cl-status-soon: #e8a800;
+  --cl-status-expired: #e8a8a5;
+  --cl-status-neutral: #8a8f98;
 }

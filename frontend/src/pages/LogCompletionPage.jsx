@@ -218,7 +218,7 @@ export default function LogCompletionPage() {
   })();
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-4 max-w-4xl">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold text-cl-fg">
@@ -233,18 +233,18 @@ export default function LogCompletionPage() {
         </Link>
       </div>
 
-      <form onSubmit={onSubmit} className="cl-card p-5 space-y-5">
+      <form onSubmit={onSubmit} className="cl-card p-4 space-y-4">
         <fieldset className="grid sm:grid-cols-2 gap-3">
           <legend className="sr-only">{t('log.modeLegend')}</legend>
           <label
-            className={`flex items-start gap-3 rounded-xl border px-4 py-3 cursor-pointer ${
-              !assignMode ? 'border-cl-accent/50 bg-cl-accent/10' : 'border-cl-border hover:bg-white/[0.03]'
+            className={`flex items-start gap-3 rounded-md border px-3 py-2.5 cursor-pointer ${
+              !assignMode ? 'border-cl-accent text-cl-fg' : 'border-cl-border hover:bg-white/[0.03]'
             }`}
           >
             <input
               type="radio"
               name="add-course-mode"
-              className="mt-1 accent-indigo-500"
+              className="mt-1"
               checked={!assignMode}
               onChange={() => setMode('complete')}
             />
@@ -254,14 +254,14 @@ export default function LogCompletionPage() {
             </span>
           </label>
           <label
-            className={`flex items-start gap-3 rounded-xl border px-4 py-3 cursor-pointer ${
-              assignMode ? 'border-cl-accent/50 bg-cl-accent/10' : 'border-cl-border hover:bg-white/[0.03]'
+            className={`flex items-start gap-3 rounded-md border px-3 py-2.5 cursor-pointer ${
+              assignMode ? 'border-cl-accent text-cl-fg' : 'border-cl-border hover:bg-white/[0.03]'
             }`}
           >
             <input
               type="radio"
               name="add-course-mode"
-              className="mt-1 accent-indigo-500"
+              className="mt-1"
               checked={assignMode}
               onChange={() => setMode('assign')}
             />
@@ -345,7 +345,7 @@ export default function LogCompletionPage() {
               />
             </label>
 
-            <div className="border border-cl-border rounded-xl max-h-[20rem] overflow-y-auto">
+            <div className="border border-cl-border rounded-md max-h-[20rem] overflow-y-auto">
               {filteredCourses.length === 0 ? (
                 <p className="p-4 text-sm text-cl-muted">{t('log.noCourses')}</p>
               ) : (
@@ -361,7 +361,7 @@ export default function LogCompletionPage() {
                         >
                           <input
                             type="checkbox"
-                            className="w-4 h-4 accent-indigo-500"
+                            className="w-4 h-4"
                             checked={checked}
                             onChange={() => toggleCourse(course.id)}
                           />
@@ -490,7 +490,7 @@ export default function LogCompletionPage() {
             </label>
           </div>
 
-          <div className="border border-cl-border rounded-xl max-h-[28rem] overflow-y-auto">
+          <div className="border border-cl-border rounded-md max-h-[28rem] overflow-y-auto">
             {loadingPeople ? (
               <p className="p-4 text-sm text-cl-muted">{t('log.loadingPeople')}</p>
             ) : filteredEmployees.length === 0 ? (
@@ -508,7 +508,7 @@ export default function LogCompletionPage() {
                       >
                         <input
                           type="checkbox"
-                          className="w-4 h-4 accent-indigo-500"
+                          className="w-4 h-4"
                           checked={checked}
                           onChange={() => togglePerson(person.employeeUid)}
                         />
@@ -533,8 +533,8 @@ export default function LogCompletionPage() {
         {error && <p className="text-rose-300 text-sm">{error}</p>}
 
         {result && (
-          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 space-y-2">
-            <p className="text-sm text-emerald-200 font-medium">
+          <div className="rounded-md border border-cl-border bg-cl-elevated p-3 space-y-2">
+            <p className="text-sm text-cl-fg font-medium">
               {assignMode
                 ? t('log.assignedMulti', {
                     courses: result.totals?.courses || result.courses?.length || 1,

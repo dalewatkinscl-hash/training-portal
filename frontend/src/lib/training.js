@@ -35,10 +35,9 @@ export function formatStatus(status) {
 }
 
 export function statusTone(status) {
-  if (status === 'completed') return 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300';
-  if (status === 'expiring_soon') return 'border-amber-500/40 bg-amber-500/10 text-amber-200';
-  if (status === 'expired') return 'border-rose-500/40 bg-rose-500/10 text-rose-300';
-  if (status === 'assigned') return 'border-sky-500/40 bg-sky-500/10 text-sky-200';
-  if (status === 'failed') return 'border-red-600/50 bg-red-600/15 text-red-400';
-  return 'border-cl-border bg-white/5 text-cl-muted';
+  if (status === 'completed' || status === 'valid') return 'is-valid';
+  if (status === 'expiring_soon' || status === 'expiring' || status === 'medium') return 'is-soon';
+  if (status === 'expired' || status === 'failed' || status === 'high') return 'is-expired';
+  if (status === 'assigned' || status === 'required' || status === 'low') return 'is-required';
+  return '';
 }
