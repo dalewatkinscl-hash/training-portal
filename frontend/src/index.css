@@ -23,14 +23,15 @@
 
 @layer components {
   .cl-card {
-    background: linear-gradient(to bottom, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02));
-    border: 1px solid var(--cl-border);
+    background: var(--cl-card-bg);
+    border: 1px solid var(--cl-panel-border);
     border-radius: 1rem;
     box-shadow: var(--cl-shadow-card);
   }
 
   .cl-btn-primary {
     @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50;
+    color: #ffffff;
     background: var(--cl-accent);
     box-shadow: var(--cl-shadow-accent);
     transition: background 200ms var(--cl-ease-out), transform 200ms var(--cl-ease-out);
@@ -45,14 +46,18 @@
   }
 
   .cl-btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm border border-cl-border text-cl-fg hover:bg-white/[0.04];
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm border border-[var(--cl-border)] text-cl-fg hover:bg-[var(--cl-surface-hover)];
   }
 
   .cl-input {
     @apply w-full rounded-lg px-3 py-2 text-sm;
     color: var(--cl-foreground);
     background: var(--cl-input-bg);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    border: 1px solid var(--cl-border);
+  }
+
+  .cl-input::placeholder {
+    color: var(--cl-foreground-muted);
   }
 
   .cl-input:focus {
@@ -62,19 +67,18 @@
   }
 
   .cl-header {
-    @apply sticky top-0 z-30 border-b border-cl-border;
-    background: rgba(10, 10, 12, 0.85);
+    @apply sticky top-0 z-30 border-b border-[var(--cl-border)] bg-[var(--cl-bg-elevated)];
     backdrop-filter: blur(16px) saturate(140%);
   }
 
   .language-menu-button {
-    @apply inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-cl-border text-sm text-cl-fg hover:bg-white/[0.04];
+    @apply inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[var(--cl-border)] text-sm text-cl-fg hover:bg-[var(--cl-surface-hover)];
   }
 
   .language-menu-list {
-    @apply fixed z-50 rounded-lg border border-white/20 p-1.5;
-    background: #16161c;
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+    @apply fixed z-50 rounded-lg border border-[var(--cl-panel-border)] p-1.5;
+    background: var(--cl-bg-elevated);
+    box-shadow: var(--cl-shadow-card-hover);
   }
 
   .language-menu-option {
@@ -84,12 +88,12 @@
 
   .language-menu-option:hover,
   .language-menu-option:focus-visible {
-    @apply bg-white/[0.08];
+    background: var(--cl-surface-hover);
   }
 
   .language-menu-option.is-active {
-    color: #c7cbf5;
-    background: rgba(94, 106, 210, 0.28);
+    color: var(--cl-nav-active-fg);
+    background: var(--cl-nav-active-bg);
   }
 
   .language-flag {
@@ -98,7 +102,7 @@
     border-radius: 2px;
     display: block;
     flex-shrink: 0;
-    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18);
+    box-shadow: 0 0 0 1px var(--cl-border);
   }
 
   .cl-badge {
@@ -107,15 +111,14 @@
 
   .digital-clock {
     @apply flex flex-col items-center justify-center min-w-[9.5rem] px-4 py-1.5 rounded-xl;
-    background: rgba(94, 106, 210, 0.08);
-    border: 1px solid rgba(94, 106, 210, 0.28);
-    box-shadow: inset 0 0 18px rgba(94, 106, 210, 0.12);
+    background: var(--cl-nav-active-bg);
+    border: 1px solid var(--cl-border-accent);
+    box-shadow: inset 0 0 18px var(--cl-accent-glow);
   }
 
   .digital-clock-time {
     @apply font-clock tabular-nums leading-none text-[1.65rem] tracking-[0.12em];
-    color: #c7cbf5;
-    text-shadow: 0 0 12px rgba(94, 106, 210, 0.55);
+    color: var(--cl-nav-active-fg);
   }
 
   .digital-clock-sep {
@@ -139,4 +142,185 @@
   .digital-clock-sep {
     animation: none !important;
   }
+}
+
+/*
+ * Remap hardcoded dark Tailwind colors for Light theme.
+ */
+.cl-dark-surface {
+  color: #ededef;
+  color-scheme: dark;
+}
+
+html:not([data-theme='dark']) [class*='bg-[#050506]']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='bg-[#0a0a0c]']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='bg-[#0b1220]']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='bg-[#060e1a]']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='bg-[#0a1220]']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='bg-slate-900']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='bg-slate-950']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='bg-slate-800']:not(.cl-dark-surface):not(.cl-dark-surface *) {
+  background-color: var(--cl-card-bg) !important;
+}
+
+html:not([data-theme='dark']) [class*='bg-[#1a2540]']:not(.cl-dark-surface):not(.cl-dark-surface *) {
+  background-color: var(--cl-bg-deep) !important;
+}
+
+html:not([data-theme='dark']) [class*='bg-white/[0.0']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='bg-white/5']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='bg-white/8']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='bg-white/10']:not(.cl-dark-surface):not(.cl-dark-surface *) {
+  background-color: var(--cl-surface) !important;
+}
+
+html:not([data-theme='dark']) [class*='hover:bg-white/']:not(.cl-dark-surface):not(.cl-dark-surface *):hover {
+  background-color: var(--cl-surface-hover) !important;
+}
+
+html:not([data-theme='dark']) [class*='border-[#1a2540]']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='border-white/10']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='border-white/5']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='border-white/20']:not(.cl-dark-surface):not(.cl-dark-surface *) {
+  border-color: var(--cl-panel-border) !important;
+}
+
+html:not([data-theme='dark']) [class*='text-white']:not(.btn):not(.cl-btn-primary):not(.cl-keep-white):not(.cl-dark-surface):not(.cl-dark-surface *):not([class*='bg-indigo-6']):not([class*='bg-indigo-5']):not([class*='bg-emerald-6']):not([class*='bg-emerald-5']):not([class*='bg-rose-6']):not([class*='bg-rose-5']):not([class~='bg-amber-500']):not([class*='bg-amber-6']):not([class*='bg-cyan-6']):not([class*='bg-red-6']):not([class~='bg-red-500']):not([class*='bg-green-6']):not([class*='bg-blue-6']):not([class*='bg-sky-6']):not([class*='bg-violet-6']):not([class*='bg-teal-6']):not([class*='bg-pink-6']):not([class~='bg-cl-accent']) {
+  color: var(--cl-foreground) !important;
+}
+
+html:not([data-theme='dark']) .cl-btn-primary,
+html:not([data-theme='dark']) .cl-keep-white,
+html:not([data-theme='dark']) .cl-keep-white [class*='text-white'],
+html:not([data-theme='dark']) [class~='bg-cl-accent'][class*='text-white'],
+html:not([data-theme='dark']) [class~='bg-cl-accent'] [class*='text-white'],
+html:not([data-theme='dark']) [class*='bg-indigo-6'][class*='text-white'],
+html:not([data-theme='dark']) [class*='bg-indigo-5'][class*='text-white'],
+html:not([data-theme='dark']) [class*='bg-emerald-6'][class*='text-white'],
+html:not([data-theme='dark']) [class*='bg-rose-6'][class*='text-white'],
+html:not([data-theme='dark']) [class~='bg-amber-500'][class*='text-white'],
+html:not([data-theme='dark']) [class*='bg-amber-6'][class*='text-white'],
+html:not([data-theme='dark']) [class*='bg-cyan-6'][class*='text-white'],
+html:not([data-theme='dark']) [class*='bg-red-6'][class*='text-white'],
+html:not([data-theme='dark']) [class~='bg-red-500'][class*='text-white'],
+html:not([data-theme='dark']) [class*='bg-blue-6'][class*='text-white'],
+html:not([data-theme='dark']) [class*='bg-violet-6'][class*='text-white'],
+html:not([data-theme='dark']) [class*='bg-teal-6'][class*='text-white'],
+html:not([data-theme='dark']) [class*='bg-sky-6'][class*='text-white'] {
+  color: #ffffff !important;
+}
+
+html:not([data-theme='dark']) [class*='text-slate-100']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-slate-200']:not(.cl-dark-surface):not(.cl-dark-surface *) {
+  color: var(--cl-hardcoded-text-strong) !important;
+}
+
+html:not([data-theme='dark']) [class*='text-slate-300']:not(.cl-dark-surface):not(.cl-dark-surface *) {
+  color: var(--cl-hardcoded-text-mid) !important;
+}
+
+html:not([data-theme='dark']) [class*='text-slate-400']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-slate-500']:not(.cl-dark-surface):not(.cl-dark-surface *) {
+  color: var(--cl-hardcoded-text-muted) !important;
+}
+
+html:not([data-theme='dark']) [class*='text-[#c7cbf5]']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-indigo-300']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-indigo-400']:not(.cl-dark-surface):not(.cl-dark-surface *) {
+  color: #3730a3 !important;
+}
+
+html:not([data-theme='dark']) [class*='text-indigo-50']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-indigo-100']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-indigo-200']:not(.cl-dark-surface):not(.cl-dark-surface *) {
+  color: var(--cl-foreground) !important;
+}
+
+html:not([data-theme='dark']) [class*='text-sky-50']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-sky-100']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-sky-200']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-sky-300']:not(.cl-dark-surface):not(.cl-dark-surface *) {
+  color: #0369a1 !important;
+}
+
+html:not([data-theme='dark']) [class*='text-amber-50']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-amber-100']:not(.cl-dark-surface):not(.cl-dark-surface *) {
+  color: #78350f !important;
+}
+
+html:not([data-theme='dark']) [class*='text-amber-200']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-amber-300']:not(.cl-dark-surface):not(.cl-dark-surface *) {
+  color: #92400e !important;
+}
+
+html:not([data-theme='dark']) [class*='text-emerald-50']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-emerald-100']:not(.cl-dark-surface):not(.cl-dark-surface *) {
+  color: #065f46 !important;
+}
+
+html:not([data-theme='dark']) [class*='text-emerald-200']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-emerald-300']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-emerald-400']:not(.cl-dark-surface):not(.cl-dark-surface *) {
+  color: #047857 !important;
+}
+
+html:not([data-theme='dark']) [class*='text-rose-100']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-rose-200']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-rose-300']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-red-200']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-red-300']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-red-400']:not(.cl-dark-surface):not(.cl-dark-surface *) {
+  color: #be123c !important;
+}
+
+html:not([data-theme='dark']) [class*='divide-[#1a2540]']:not(.cl-dark-surface):not(.cl-dark-surface *) > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--cl-panel-border);
+}
+
+html:not([data-theme='dark']) .fixed[class*='bg-black/']:not(.cl-dark-surface):not(.cl-dark-surface *) {
+  background-color: rgba(15, 23, 42, 0.35) !important;
+}
+
+html:not([data-theme='dark']) :not(.fixed)[class*='bg-black/20']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) :not(.fixed)[class*='bg-black/30']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) :not(.fixed)[class*='bg-black/40']:not(.cl-dark-surface):not(.cl-dark-surface *) {
+  background-color: var(--cl-surface) !important;
+}
+
+html[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+html[data-theme='light'] {
+  color-scheme: light;
+}
+
+/* Native controls must keep solid contrast across themes */
+select,
+.cl-input,
+input:not([type='checkbox']):not([type='radio']):not([type='range']),
+textarea {
+  color: var(--cl-foreground);
+  background-color: var(--cl-input-bg);
+  border-color: var(--cl-border);
+}
+
+select option,
+select optgroup {
+  color: var(--cl-foreground);
+  background-color: var(--cl-input-bg);
+}
+
+html[data-theme='light'] .cl-input,
+html[data-theme='light'] input:not([type='checkbox']):not([type='radio']):not([type='range']),
+html[data-theme='light'] select,
+html[data-theme='light'] textarea {
+  color-scheme: light;
+}
+
+html[data-theme='dark'] .cl-input,
+html[data-theme='dark'] input:not([type='checkbox']):not([type='radio']):not([type='range']),
+html[data-theme='dark'] select,
+html[data-theme='dark'] textarea {
+  color-scheme: dark;
 }

@@ -16,6 +16,8 @@ import { EMPLOYEE_LOGIN_URL, PORTAL_KEY, canAdmin, canTrain, getRole } from './l
 import { fetchSession } from './lib/api';
 import { useI18n } from './i18n/LanguageProvider';
 import LanguageMenu from './components/LanguageMenu';
+import ClThemeToggle from './components/ClThemeToggle';
+import { syncThemeFromUser } from './lib/clTheme';
 
 function Guard({ allow, children }) {
   if (!allow) return <Navigate to="/" replace />;
@@ -41,6 +43,7 @@ export default function App() {
         }
         if (!response.ok) throw new Error(response.error || 'Session verification failed.');
         if (!cancelled) {
+          syncThemeFromUser(response.user || null);
           setPortalUser(response.user || null);
           setRole(response.role || getRole(response.user));
         }
@@ -77,7 +80,8 @@ export default function App() {
       <div className="min-h-screen relative">
         <AmbientBackground />
         <header className="cl-header">
-          <div className="max-w-7xl mx-auto px-4 py-3 flex justify-end">
+          <div className="max-w-7xl mx-auto px-4 py-3 flex justify-end items-center gap-2">
+            <ClThemeToggle />
             <LanguageMenu />
           </div>
         </header>
@@ -91,7 +95,8 @@ export default function App() {
       <div className="min-h-screen relative">
         <AmbientBackground />
         <header className="cl-header">
-          <div className="max-w-7xl mx-auto px-4 py-3 flex justify-end">
+          <div className="max-w-7xl mx-auto px-4 py-3 flex justify-end items-center gap-2">
+            <ClThemeToggle />
             <LanguageMenu />
           </div>
         </header>

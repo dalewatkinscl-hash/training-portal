@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom';
-import { Home, LogOut } from 'lucide-react';
+import { Home, LogOut, Shield } from 'lucide-react';
 import AmbientBackground from './AmbientBackground';
+import ClThemeToggle from './ClThemeToggle';
 import DigitalClock from './DigitalClock';
 import LanguageMenu from './LanguageMenu';
 import { useI18n } from '../i18n/LanguageProvider';
@@ -9,8 +10,8 @@ import { EMPLOYEE_HOME_URL, canAdmin, canTrain } from '../lib/training';
 const linkClass = ({ isActive }) =>
   `px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
     isActive
-      ? 'bg-cl-accent/20 text-[#c7cbf5] border border-cl-accent/40'
-      : 'text-cl-muted hover:text-cl-fg hover:bg-white/[0.04] border border-transparent'
+      ? 'bg-[var(--cl-nav-active-bg)] text-[var(--cl-nav-active-fg)] border border-[var(--cl-border-accent)]'
+      : 'text-cl-muted hover:text-cl-fg hover:bg-[var(--cl-surface-hover)] border border-transparent'
   }`;
 
 export default function AppShell({ portalUser, role, onLogout, children }) {
@@ -23,29 +24,35 @@ export default function AppShell({ portalUser, role, onLogout, children }) {
   return (
     <div className="min-h-screen relative">
       <AmbientBackground />
-      <header className="cl-header">
+      <header className="sticky top-0 z-30 bg-[var(--cl-bg-elevated)] border-b border-[var(--cl-border)]">
         <div className="max-w-7xl mx-auto px-4 py-3 grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-center gap-3">
-          <div>
-            <p className="text-[10px] font-mono uppercase tracking-[0.18em] text-cl-accent">{t('shell.brand')}</p>
-            <h1 className="text-lg font-semibold text-cl-fg leading-tight">{t('shell.title')}</h1>
-            <p className="text-xs text-cl-muted">
-              {portalUser?.fullName || portalUser?.email} · {roleLabel}
-            </p>
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-lg bg-[var(--cl-nav-active-bg)] border border-[var(--cl-border-accent)] flex items-center justify-center shrink-0">
+              <Shield className="w-5 h-5 text-[var(--cl-accent)]" />
+            </div>
+            <div>
+              <p className="text-[10px] font-mono uppercase tracking-[0.18em] text-[var(--cl-accent)]">{t('shell.brand')}</p>
+              <h1 className="text-lg font-semibold text-cl-fg leading-tight">{t('shell.title')}</h1>
+            </div>
           </div>
           <DigitalClock />
           <div className="flex items-center gap-2 flex-wrap justify-end">
+            <span className="text-xs text-cl-muted px-2.5 py-1 rounded-full border border-[var(--cl-border)] bg-[var(--cl-surface)]">
+              {portalUser?.fullName || portalUser?.email} · {roleLabel}
+            </span>
+            <ClThemeToggle />
             <LanguageMenu />
             <a
               href={EMPLOYEE_HOME_URL}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-cl-border text-sm text-cl-fg hover:bg-white/[0.04]"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--cl-border)] text-sm text-cl-fg hover:bg-[var(--cl-surface-hover)] transition-colors"
             >
-              <Home className="w-4 h-4" />
-              {t('shell.home')}
+              <Home className="w-4 h-4 text-[var(--cl-accent)]" />
+              Employee Portal
             </a>
             <button
               type="button"
               onClick={onLogout}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-cl-border text-sm text-cl-muted hover:text-cl-fg hover:bg-white/[0.04]"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--cl-border)] text-sm text-cl-muted hover:text-cl-fg hover:bg-[var(--cl-surface-hover)] transition-colors"
             >
               <LogOut className="w-4 h-4" />
               {t('shell.logout')}
