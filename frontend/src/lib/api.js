@@ -18,8 +18,13 @@ export function fetchSession() {
   return api('/api/session');
 }
 
-export function fetchMyRecords() {
-  return api('/api/me/records');
+export function fetchMyRecords(employeeUid = '') {
+  const query = employeeUid ? `?employeeUid=${encodeURIComponent(employeeUid)}` : '';
+  return api(`/api/me/records${query}`);
+}
+
+export function fetchMyTeam() {
+  return api('/api/me/team');
 }
 
 export function fetchCourses(params = {}) {
@@ -93,9 +98,19 @@ export function fetchEmployee(uid) {
 }
 
 export function fetchTrainingMatrix(params = {}) {
-  const query = new URLSearchParams(
-    Object.entries(params).filter(([, value]) => value != null && value !== ''),
-  ).toString();
+  const search = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value == null || value === '') return;
+    if (Array.isArray(value)) {
+      value.forEach((item) => {
+        const text = String(item || '').trim();
+        if (text) search.append(key, text);
+      });
+      return;
+    }
+    search.set(key, String(value));
+  });
+  const query = search.toString();
   return api(`/api/matrix${query ? `?${query}` : ''}`);
 }
 
@@ -168,10 +183,17 @@ export function createTrainingRequest(body) {
   });
 }
 
-export function completeTrainingRequest(id) {
+export function addTrainingRequestPeople(id, employeeUids) {
+  return api(`/api/training-requests/${encodeURIComponent(id)}/people`, {
+    method: 'POST',
+    body: JSON.stringify({ employeeUids }),
+  });
+}
+
+export function completeTrainingRequest(id, completionNotes = '') {
   return api(`/api/training-requests/${encodeURIComponent(id)}/complete`, {
     method: 'POST',
-    body: JSON.stringify({}),
+    body: JSON.stringify({ completionNotes }),
   });
 }
 

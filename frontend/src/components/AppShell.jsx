@@ -2,14 +2,13 @@ import { NavLink } from 'react-router-dom';
 import { LogOut, Shield } from 'lucide-react';
 import AmbientBackground from './AmbientBackground';
 import ClThemeToggle from './ClThemeToggle';
-import DigitalClock from './DigitalClock';
 import LanguageMenu from './LanguageMenu';
 import PortalMenu from './PortalMenu';
 import { useI18n } from '../i18n/LanguageProvider';
 import { canAdmin, canTrain } from '../lib/training';
 
 const linkClass = ({ isActive }) =>
-  `px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+  `px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
     isActive
       ? 'bg-[var(--cl-nav-active-bg)] text-[var(--cl-nav-active-fg)] border border-[var(--cl-border-accent)]'
       : 'text-cl-muted hover:text-cl-fg hover:bg-[var(--cl-surface-hover)] border border-transparent'
@@ -26,7 +25,7 @@ export default function AppShell({ portalUser, role, canRequestTraining = false,
     <div className="min-h-screen relative">
       <AmbientBackground />
       <header className="sticky top-0 z-30 bg-[var(--cl-bg-elevated)] border-b border-[var(--cl-border)]">
-        <div className="max-w-7xl mx-auto px-4 py-3 grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-center gap-3">
+        <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-lg bg-[var(--cl-nav-active-bg)] border border-[var(--cl-border-accent)] flex items-center justify-center shrink-0">
               <Shield className="w-5 h-5 text-[var(--cl-accent)]" />
@@ -36,7 +35,6 @@ export default function AppShell({ portalUser, role, canRequestTraining = false,
               <h1 className="text-lg font-semibold text-cl-fg leading-tight">{t('shell.title')}</h1>
             </div>
           </div>
-          <DigitalClock />
           <div className="flex items-center gap-2 flex-wrap justify-end">
             <span className="text-xs text-cl-muted px-2.5 py-1 rounded-full border border-[var(--cl-border)] bg-[var(--cl-surface)]">
               {portalUser?.fullName || portalUser?.email} · {roleLabel}
@@ -100,7 +98,7 @@ export default function AppShell({ portalUser, role, canRequestTraining = false,
           )}
         </nav>
       </header>
-      <main className="relative z-10 max-w-[1600px] mx-auto px-4 py-6 animate-fade-in">{children}</main>
+      <main className="relative z-10 max-w-[1600px] mx-auto px-4 py-4">{children}</main>
     </div>
   );
 }

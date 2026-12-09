@@ -13,6 +13,7 @@ html[data-theme='light'] {
   --cl-foreground-subtle: rgba(15, 23, 42, 0.65);
   --cl-accent: #4f5bc4;
   --cl-accent-bright: #5e6ad2;
+  --cl-accent-ink: #ffffff;
   --cl-accent-glow: rgba(79, 91, 196, 0.22);
   --cl-border: rgba(15, 23, 42, 0.1);
   --cl-border-hover: rgba(15, 23, 42, 0.16);
@@ -40,6 +41,10 @@ html[data-theme='light'] {
   --cl-hardcoded-text-strong: #1e293b;
   --cl-hardcoded-text-mid: #334155;
   --cl-hardcoded-text-muted: #64748b;
+  --cl-status-valid: #047857;
+  --cl-status-soon: #b45309;
+  --cl-status-expired: #be123c;
+  --cl-status-neutral: #475569;
 }
 
 /* Dark (Country Lion Linear Dark) */
@@ -54,6 +59,7 @@ html[data-theme='dark'] {
   --cl-foreground-subtle: rgba(255, 255, 255, 0.6);
   --cl-accent: #5e6ad2;
   --cl-accent-bright: #6872d9;
+  --cl-accent-ink: #ffffff;
   --cl-accent-glow: rgba(94, 106, 210, 0.3);
   --cl-border: rgba(255, 255, 255, 0.06);
   --cl-border-hover: rgba(255, 255, 255, 0.1);
@@ -83,4 +89,8 @@ html[data-theme='dark'] {
   --cl-hardcoded-text-strong: #ededef;
   --cl-hardcoded-text-mid: #cbd5e1;
   --cl-hardcoded-text-muted: #94a3b8;
+  --cl-status-valid: #8fceb0;
+  --cl-status-soon: #e8a800;
+  --cl-status-expired: #e8a8a5;
+  --cl-status-neutral: #8a8f98;
 }

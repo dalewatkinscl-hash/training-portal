@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { fetchRequiredTraining, reissueCertificate } from '../lib/api';
-import { statusTone } from '../lib/training';
+import StatStrip from '../components/StatStrip';
+import StatusBadge from '../components/StatusBadge';
 import { useI18n } from '../i18n/LanguageProvider';
 
 export default function RequiredTrainingPage() {
@@ -68,7 +69,7 @@ export default function RequiredTrainingPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div>
         <h2 className="text-xl font-semibold text-cl-fg">{t('required.title')}</h2>
         <p className="text-sm text-cl-muted mt-1">
@@ -77,20 +78,15 @@ export default function RequiredTrainingPage() {
       </div>
 
       {totals && (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 max-w-3xl">
-          {[
+        <StatStrip
+          items={[
             [t('stats.total'), totals.total],
             [t('stats.required'), totals.assigned],
             [t('stats.expired'), totals.expired],
             [t('stats.expiringSoon'), totals.expiringSoon],
             [t('stats.failed'), totals.failed],
-          ].map(([label, value]) => (
-            <div key={label} className="cl-card p-4">
-              <div className="text-xs uppercase tracking-wider text-cl-muted mb-2">{label}</div>
-              <div className="text-2xl font-semibold text-cl-fg">{value ?? 0}</div>
-            </div>
-          ))}
-        </div>
+          ]}
+        />
       )}
 
       <form onSubmit={applyFilters} className="cl-card p-4 grid md:grid-cols-4 gap-3">
@@ -161,7 +157,7 @@ export default function RequiredTrainingPage() {
                       {item.employeeUid ? (
                         <Link
                           to={`/employees/${encodeURIComponent(item.employeeUid)}`}
-                          className="text-cl-fg hover:text-cl-accent-bright font-medium"
+                          className="text-cl-fg hover:underline font-medium"
                         >
                           {item.employeeName || '—'}
                         </Link>
@@ -176,12 +172,12 @@ export default function RequiredTrainingPage() {
                         <div className="text-xs text-cl-muted">{t('common.level', { level: item.courseLevel })}</div>
                       )}
                       {item.coveredByCourseTitle && (
-                        <div className="text-xs text-sky-300/90">{t('common.coveredBy', { title: item.coveredByCourseTitle })}</div>
+                        <div className="text-xs text-cl-muted">{t('common.coveredBy', { title: item.coveredByCourseTitle })}</div>
                       )}
                     </td>
                     <td className="px-3 py-2.5 text-cl-muted whitespace-nowrap">{formatDate(item.completedAt)}</td>
                     <td className="px-3 py-2.5">
-                      <span className={`cl-badge ${statusTone(item.status)}`}>{formatStatus(item.status)}</span>
+                      <StatusBadge status={item.status}>{formatStatus(item.status)}</StatusBadge>
                     </td>
                     <td className="px-3 py-2.5">
                       {item.sharePointWebUrl ? (

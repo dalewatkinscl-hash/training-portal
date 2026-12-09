@@ -208,7 +208,7 @@ export default function CoursesPage() {
   if (loading) return <p className="text-cl-muted text-sm">{t('courses.loading')}</p>;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div>
         <h2 className="text-xl font-semibold text-cl-fg">{t('courses.title')}</h2>
         <p className="text-sm text-cl-muted mt-1">
@@ -216,7 +216,7 @@ export default function CoursesPage() {
         </p>
       </div>
 
-      <form onSubmit={onSubmit} className="cl-card p-5 grid md:grid-cols-2 gap-4">
+      <form onSubmit={onSubmit} className="cl-card p-4 grid md:grid-cols-2 gap-3">
         <div className="md:col-span-2">
           <h3 className="text-sm font-semibold text-cl-fg">{t('courses.addTitle')}</h3>
         </div>

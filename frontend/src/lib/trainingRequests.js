@@ -56,6 +56,7 @@ export function groupCompletedRequests(requests) {
           department: person.department || '',
           priority: request.priority || 'medium',
           notes: request.notes || '',
+          completionNotes: request.completionNotes || '',
           requestedByName: request.requestedByName || '',
           requestedByEmail: request.requestedByEmail || '',
           requestedByJobTitle: request.requestedByJobTitle || '',

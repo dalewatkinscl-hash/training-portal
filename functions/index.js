@@ -27,6 +27,7 @@ const {
   buildCourseTierIndex,
   applyCourseTierOverrides,
 } = require('./courseTiers');
+const { canSeeAllStaff, canUseTrainingRequests, selectVisibleStaff } = require('./teamRecords');
 const fs = require('fs');
 const path = require('path');
 
@@ -205,6 +206,23 @@ async function fetchPortalUsersForSync() {
   return Array.isArray(data.users) ? data.users : [];
 }
 
+let portalDirectoryCache = { expiresAt: 0, users: null };
+
+async function fetchPortalDirectory() {
+  const now = Date.now();
+  if (portalDirectoryCache.users && portalDirectoryCache.expiresAt > now) {
+    return portalDirectoryCache.users;
+  }
+  const users = await fetchPortalUsersForSync();
+  portalDirectoryCache = { expiresAt: now + 60 * 1000, users };
+  return users;
+}
+
+async function visibleStaffFor(user) {
+  const users = await fetchPortalDirectory();
+  return selectVisibleStaff(user, users);
+}
+
 function portalUserUid(user) {
   return String(user?.uid || user?.id || '').trim();
 }
@@ -377,28 +395,19 @@ function jobTitleOf(user) {
   ).trim();
 }
 
-function normalizeJobTitle(value) {
-  return String(value || '')
-    .toLowerCase()
-    .replace(/[_/,.-]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+function canRequestTraining(user) {
+  return canUseTrainingRequests(user);
 }
 
-/** Director, senior manager, or admin job titles (Employee Portal jobRole). */
-function isTrainingRequestorTitle(value) {
-  const title = normalizeJobTitle(value);
-  if (!title) return false;
-  if (/\bdirector\b/.test(title)) return true;
-  if (/\bsenior manager\b/.test(title)) return true;
-  if (title === 'admin' || title === 'administrator') return true;
-  if (/(^| )admin$/.test(title) || /(^| )administrator$/.test(title)) return true;
+function viewerOwnsTrainingRequest(user, data) {
+  if (canSeeAllStaff(user)) return true;
+  const uid = String(user?.uid || '').trim();
+  const email = String(user?.email || '').trim().toLowerCase();
+  const ownerUid = String(data?.requestedByUid || '').trim();
+  const ownerEmail = String(data?.requestedByEmail || '').trim().toLowerCase();
+  if (uid && ownerUid && uid === ownerUid) return true;
+  if (email && ownerEmail && email === ownerEmail) return true;
   return false;
-}
-
-function canRequestTraining(user, role) {
-  if (normalizeTrainingRole(role) === 'admin') return true;
-  return isTrainingRequestorTitle(jobTitleOf(user));
 }
 
 async function requireTrainingRequestor(req, res) {
@@ -406,7 +415,7 @@ async function requireTrainingRequestor(req, res) {
   if (!auth) return null;
   if (!canRequestTraining(auth.user, auth.role)) {
     res.status(403).json({
-      error: 'Only directors, senior managers, and admins can use training requests.',
+      error: 'You do not have access to training requests.',
     });
     return null;
   }
@@ -458,6 +467,7 @@ function serializeTrainingRequest(doc) {
     courseCode: data.courseCode || '',
     courseTitle: data.courseTitle || '',
     notes: data.notes || '',
+    completionNotes: data.completionNotes || '',
     people: Array.isArray(data.people) ? data.people.map(serializeRequestPerson) : [],
     requestedByUid: data.requestedByUid || '',
     requestedByName: data.requestedByName || '',
@@ -787,7 +797,7 @@ function resolveAssessmentLinkForCompletion(item, links) {
 }
 
 function withAssessmentLinks(completions, links, options = {}) {
-  const { forTrainer = false, employeeUid = '' } = options;
+  const { forTrainer = false, employeeUid = '', includeActions = true } = options;
   return (completions || []).map((item) => {
     const actionable = item.status === 'assigned'
       || item.status === 'expired'
@@ -796,6 +806,28 @@ function withAssessmentLinks(completions, links, options = {}) {
     if (!actionable) return item;
     const link = resolveAssessmentLinkForCompletion(item, links);
     if (!link) return item;
+    if (!includeActions) {
+      if (!link.trainerLed) return item;
+      const subjectUid = employeeUid || item.employeeUid || '';
+      if (forTrainer && link.conductAssessmentUrl && subjectUid) {
+        return {
+          ...item,
+          trainerLed: true,
+          assessmentQuizId: link.assessmentQuizId,
+          assessmentQuizTitle: link.assessmentQuizTitle,
+          assessmentUrl: null,
+          conductAssessmentUrl: `${link.conductAssessmentUrl}&employee=${encodeURIComponent(subjectUid)}`,
+        };
+      }
+      return {
+        ...item,
+        trainerLed: true,
+        assessmentQuizId: link.assessmentQuizId,
+        assessmentQuizTitle: link.assessmentQuizTitle,
+        assessmentUrl: null,
+        conductAssessmentUrl: null,
+      };
+    }
 
     if (link.trainerLed) {
       const subjectUid = employeeUid || item.employeeUid || '';
@@ -1555,13 +1587,98 @@ app.get('/api/completions', async (req, res) => {
   res.json({ completions });
 });
 
+async function expiryTalliesFor(uids) {
+  const unique = [...new Set(uids.map((uid) => String(uid || '').trim()).filter(Boolean))];
+  const counts = new Map(unique.map((uid) => [uid, { expired: 0, expiringSoon: 0, required: 0 }]));
+  if (!unique.length) return counts;
+
+  const courseIndex = await loadCourseTierIndex();
+  const snaps = [];
+  for (let index = 0; index < unique.length; index += 30) {
+    const chunk = unique.slice(index, index + 30);
+    snaps.push(db.collection('completions').where('employeeUid', 'in', chunk).get());
+  }
+  const settled = await Promise.all(snaps);
+  const completions = withCourseTiers(
+    settled.flatMap((snap) => snap.docs.map(serializeCompletion)),
+    courseIndex,
+  );
+  completions.forEach((item) => {
+    const row = counts.get(item.employeeUid);
+    if (!row) return;
+    if (item.status === 'expired') row.expired += 1;
+    else if (item.status === 'expiring_soon') row.expiringSoon += 1;
+    else if (item.status === 'assigned') row.required += 1;
+  });
+  return counts;
+}
+
+app.get('/api/me/team', async (req, res) => {
+  const auth = await requireUser(req, res, 'employee');
+  if (!auth) return;
+
+  try {
+    const team = await visibleStaffFor(auth.user);
+    const counts = await expiryTalliesFor([
+      auth.user.uid,
+      ...team.people.map((person) => person.uid),
+    ]);
+    const self = counts.get(auth.user.uid) || { expired: 0, expiringSoon: 0, required: 0 };
+    res.json({
+      ...team,
+      self,
+      people: team.people.map((person) => ({
+        ...person,
+        ...(counts.get(person.uid) || { expired: 0, expiringSoon: 0, required: 0 }),
+      })),
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(error.status || 500).json({ error: error.message || 'Failed to load staff.' });
+  }
+});
+
 app.get('/api/me/records', async (req, res) => {
   const auth = await requireUser(req, res, 'employee');
   if (!auth) return;
 
+  const requestedUid = String(req.query.employeeUid || '').trim();
+  let target = {
+    uid: auth.user.uid,
+    fullName: auth.user.fullName || '',
+    email: auth.user.email || '',
+    jobRole: '',
+    department: '',
+    role: auth.role,
+  };
+  const viewingSelf = !requestedUid || requestedUid === auth.user.uid;
+
+  if (!viewingSelf) {
+    try {
+      const team = await visibleStaffFor(auth.user);
+      const person = team.people.find((item) => item.uid === requestedUid);
+      if (!person) {
+        res.status(403).json({ error: 'You can only view your own records and your staff.' });
+        return;
+      }
+      target = {
+        uid: person.uid,
+        fullName: person.fullName,
+        email: person.email,
+        jobRole: person.jobRole,
+        department: person.department,
+        role: '',
+      };
+    } catch (error) {
+      console.error(error);
+      res.status(error.status || 500).json({ error: error.message || 'Failed to check staff access.' });
+      return;
+    }
+  }
+
   const snap = await db
     .collection('completions')
-    .where('employeeUid', '==', auth.user.uid)
+    .where('employeeUid', '==', target.uid)
     .get();
 
   const [links, courseIndex] = await Promise.all([
@@ -1571,7 +1688,11 @@ app.get('/api/me/records', async (req, res) => {
   const completions = withAssessmentLinks(
     withCourseTiers(snap.docs.map(serializeCompletion), courseIndex),
     links,
-    { forTrainer: canTrain(auth.role), employeeUid: auth.user.uid },
+    {
+      forTrainer: canTrain(auth.role),
+      employeeUid: target.uid,
+      includeActions: viewingSelf,
+    },
   ).sort((a, b) => {
     const aDate = a.completedAt || a.expiresAt || a.createdAt || '';
     const bDate = b.completedAt || b.expiresAt || b.createdAt || '';
@@ -1588,12 +1709,8 @@ app.get('/api/me/records', async (req, res) => {
   };
 
   res.json({
-    employee: {
-      uid: auth.user.uid,
-      fullName: auth.user.fullName || '',
-      email: auth.user.email || '',
-      role: auth.role,
-    },
+    employee: target,
+    viewingSelf,
     summary,
     completions,
     assessmentPortalUrl: getAssessmentPortalUrl(),
@@ -2526,6 +2643,12 @@ app.get('/api/employees/:uid', async (req, res) => {
 /**
  * Trainer+ SharePoint-style training matrix (flat rows).
  */
+function queryValues(value) {
+  if (Array.isArray(value)) return value.flatMap((item) => queryValues(item));
+  if (value == null || value === '') return [];
+  return [String(value).trim()].filter(Boolean);
+}
+
 app.get('/api/matrix', async (req, res) => {
   const auth = await requireUser(req, res, 'trainer');
   if (!auth) return;
@@ -2536,6 +2659,7 @@ app.get('/api/matrix', async (req, res) => {
     const course = String(req.query.course || '').trim().toLowerCase();
     const status = String(req.query.status || '').trim().toLowerCase();
     const courseType = String(req.query.courseType || '').trim().toLowerCase();
+    const excludeCourses = new Set(queryValues(req.query.excludeCourses).map((name) => name.toLowerCase()));
 
     const [profilesSnap, completionsSnap, coursesSnap, access] = await Promise.all([
       db.collection('employee_profiles').get(),
@@ -2598,6 +2722,9 @@ app.get('/api/matrix', async (req, res) => {
       { forTrainer: true },
     );
 
+    const allCourseNames = [...new Set(rows.map((row) => row.courseName).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b));
+
     if (q) {
       rows = rows.filter((row) => {
         const hay = `${row.employeeName} ${row.employeeEmail} ${row.courseName} ${row.department}`.toLowerCase();
@@ -2610,11 +2737,20 @@ app.get('/api/matrix', async (req, res) => {
     if (course) {
       rows = rows.filter((row) => String(row.courseName || '').toLowerCase().includes(course));
     }
-    if (status) {
-      rows = rows.filter((row) => String(row.status || '').toLowerCase() === status);
-    }
     if (courseType) {
       rows = rows.filter((row) => String(row.courseType || '').toLowerCase() === courseType);
+    }
+
+    if (excludeCourses.size) {
+      rows = rows.filter((row) => {
+        const name = String(row.courseName || '').trim().toLowerCase();
+        if (!excludeCourses.has(name)) return true;
+        return row.status !== 'expired' && row.status !== 'expiring_soon';
+      });
+    }
+
+    if (status) {
+      rows = rows.filter((row) => String(row.status || '').toLowerCase() === status);
     }
 
     rows.sort((a, b) => {
@@ -2634,6 +2770,7 @@ app.get('/api/matrix', async (req, res) => {
       rows,
       departments,
       courseNames,
+      allCourseNames,
       totals: {
         rows: rows.length,
         employees: new Set(rows.map((row) => row.employeeUid).filter(Boolean)).size,
@@ -3485,6 +3622,7 @@ app.get('/api/training-requests', async (req, res) => {
     const snap = await db.collection('training_requests').get();
     const requests = snap.docs
       .map(serializeTrainingRequest)
+      .filter((request) => viewerOwnsTrainingRequest(auth.user, request))
       .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
     res.json({ requests });
   } catch (error) {
@@ -3592,6 +3730,92 @@ app.post('/api/training-requests', async (req, res) => {
   }
 });
 
+app.post('/api/training-requests/:id/people', async (req, res) => {
+  const auth = await requireTrainingRequestor(req, res);
+  if (!auth) return;
+
+  const id = String(req.params.id || '').trim();
+  if (!id || id.length > 200) {
+    res.status(400).json({ error: 'Request id is required.' });
+    return;
+  }
+
+  const rawUids = Array.isArray(req.body?.employeeUids) ? req.body.employeeUids : [];
+  const employeeUids = [...new Set(
+    rawUids.map((uid) => String(uid || '').trim()).filter(Boolean),
+  )];
+  if (!employeeUids.length) {
+    res.status(400).json({ error: 'Select at least one member of staff.' });
+    return;
+  }
+
+  try {
+    const ref = db.collection('training_requests').doc(id);
+    const access = await loadDirectoryAccess();
+    const directory = new Map(
+      staffFromDirectory(access).map((person) => [person.employeeUid, person]),
+    );
+    const missing = employeeUids.filter((uid) => !directory.has(uid));
+    if (missing.length) {
+      res.status(400).json({ error: 'One or more selected staff could not be found.' });
+      return;
+    }
+
+    const added = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) {
+        const error = new Error('Training request not found.');
+        error.status = 404;
+        throw error;
+      }
+      const data = snap.data() || {};
+      if (!viewerOwnsTrainingRequest(auth.user, data)) {
+        const error = new Error('Training request not found.');
+        error.status = 404;
+        throw error;
+      }
+      if (data.status === 'completed') {
+        const error = new Error('This request is already complete.');
+        error.status = 400;
+        throw error;
+      }
+      const people = Array.isArray(data.people) ? data.people : [];
+      const present = new Set(people.map((person) => String(person?.employeeUid || '').trim()));
+      const incoming = employeeUids
+        .filter((uid) => !present.has(uid))
+        .map((uid) => directory.get(uid));
+      if (!incoming.length) {
+        const error = new Error('Those people are already on this request.');
+        error.status = 400;
+        throw error;
+      }
+      if (people.length + incoming.length > 200) {
+        const error = new Error('A request can include 200 staff or fewer.');
+        error.status = 400;
+        throw error;
+      }
+      tx.set(ref, {
+        people: [...people, ...incoming],
+        updatedAt: FieldValue.serverTimestamp(),
+      }, { merge: true });
+      return incoming.length;
+    });
+
+    const updated = await ref.get();
+    res.json({
+      request: serializeTrainingRequest(updated),
+      added,
+    });
+  } catch (error) {
+    if (error.status) {
+      res.status(error.status).json({ error: error.message });
+      return;
+    }
+    console.error('training request add people failed', error);
+    res.status(500).json({ error: error.message || 'Failed to add people to the training request.' });
+  }
+});
+
 app.post('/api/training-requests/:id/complete', async (req, res) => {
   const auth = await requireTrainingRequestor(req, res);
   if (!auth) return;
@@ -3611,6 +3835,10 @@ app.post('/api/training-requests/:id/complete', async (req, res) => {
     }
 
     const data = snap.data() || {};
+    if (!viewerOwnsTrainingRequest(auth.user, data)) {
+      res.status(404).json({ error: 'Training request not found.' });
+      return;
+    }
     const people = Array.isArray(data.people) ? data.people : [];
     if (!people.length) {
       res.status(400).json({ error: 'This request has nobody to certificate.' });
@@ -3626,7 +3854,12 @@ app.post('/api/training-requests/:id/complete', async (req, res) => {
     const courseId = String(data.courseId || '').trim();
     const courseTitle = String(data.courseTitle || '').trim();
     const courseCode = String(data.courseCode || '').trim();
-    const notes = String(data.notes || '').trim();
+    const requestNotes = String(data.notes || '').trim();
+    const submittedNotes = typeof req.body?.completionNotes === 'string'
+      ? req.body.completionNotes.trim()
+      : '';
+    const completionNotes = (submittedNotes || String(data.completionNotes || '').trim()).slice(0, 2000);
+    const notes = [requestNotes, completionNotes].filter(Boolean).join('\n\n');
     const completedAt = new Date().toISOString();
     const certificated = [];
 
@@ -3682,12 +3915,15 @@ app.post('/api/training-requests/:id/complete', async (req, res) => {
     const failed = certificated.filter((person) => !person.completionId);
     const patch = {
       people: certificated,
+      completionNotes,
       updatedAt: FieldValue.serverTimestamp(),
     };
     if (!failed.length) {
       patch.status = 'completed';
       if (data.status !== 'completed') {
         patch.completedAt = FieldValue.serverTimestamp();
+      }
+      if (data.status !== 'completed' || !String(data.completedByName || '').trim()) {
         patch.completedByUid = auth.user.uid || '';
         patch.completedByName = auth.user.fullName || auth.user.email || '';
       }
@@ -3725,6 +3961,10 @@ app.delete('/api/training-requests/:id', async (req, res) => {
     const ref = db.collection('training_requests').doc(id);
     const snap = await ref.get();
     if (!snap.exists) {
+      res.status(404).json({ error: 'Training request not found.' });
+      return;
+    }
+    if (!viewerOwnsTrainingRequest(auth.user, snap.data() || {})) {
       res.status(404).json({ error: 'Training request not found.' });
       return;
     }

@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  addTrainingRequestPeople,
   completeTrainingRequest,
   createTrainingRequest,
   deleteTrainingRequest,
@@ -13,6 +14,7 @@ import {
   groupCompletedRequests,
   sortOpenRequests,
 } from '../lib/trainingRequests';
+import StatusBadge from '../components/StatusBadge';
 import { useI18n } from '../i18n/LanguageProvider';
 
 const PRIORITY_LABEL = {
@@ -23,16 +25,8 @@ const PRIORITY_LABEL = {
 
 function priorityClass(value, current) {
   const selected = value === current;
-  if (!selected) return 'border-cl-border text-cl-muted hover:text-cl-fg hover:bg-white/[0.04]';
-  if (value === 'high') return 'border-rose-400/60 bg-rose-500/15 text-rose-100';
-  if (value === 'low') return 'border-sky-400/60 bg-sky-500/15 text-sky-100';
-  return 'border-amber-400/60 bg-amber-500/15 text-amber-100';
-}
-
-function priorityBadge(priority) {
-  if (priority === 'high') return 'border-rose-500/40 bg-rose-500/10 text-rose-300';
-  if (priority === 'low') return 'border-sky-500/40 bg-sky-500/10 text-sky-200';
-  return 'border-amber-500/40 bg-amber-500/10 text-amber-200';
+  if (!selected) return 'border-cl-border text-cl-muted hover:text-cl-fg';
+  return 'border-cl-accent text-cl-fg';
 }
 
 function staffName(person) {
@@ -50,6 +44,183 @@ function requesterText(item, t) {
     return t('requests.requestedByTitle', { name, title: item.requestedByJobTitle });
   }
   return t('requests.requestedBy', { name });
+}
+
+function AddPeoplePanel({ staff, people, busy, locale, t, onCancel, onAdd }) {
+  const [query, setQuery] = useState('');
+  const [department, setDepartment] = useState('');
+  const [selected, setSelected] = useState(() => new Set());
+  const lastIndex = useRef(-1);
+  const taken = useMemo(() => new Set(
+    (people || []).map((person) => String(person.employeeUid || '')).filter(Boolean),
+  ), [people]);
+  const available = useMemo(() => (
+    staff.filter((person) => person.employeeUid && !taken.has(person.employeeUid))
+  ), [staff, taken]);
+  const departments = useMemo(() => (
+    [...new Set(available.map((person) => person.department).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b, locale, { sensitivity: 'base' }))
+  ), [available, locale]);
+  const visible = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    const dept = department.trim().toLowerCase();
+    return available
+      .filter((person) => {
+        if (dept && String(person.department || '').toLowerCase() !== dept) return false;
+        if (!needle) return true;
+        return [person.employeeName, person.employeeEmail, person.department]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase()
+          .includes(needle);
+      })
+      .sort((a, b) => staffName(a).localeCompare(staffName(b), locale, { sensitivity: 'base' }));
+  }, [available, query, department, locale]);
+  const chosen = useMemo(() => (
+    available
+      .filter((person) => selected.has(person.employeeUid))
+      .sort((a, b) => staffName(a).localeCompare(staffName(b), locale, { sensitivity: 'base' }))
+  ), [available, selected, locale]);
+
+  const toggle = (uid, shiftKey = false) => {
+    const index = visible.findIndex((person) => person.employeeUid === uid);
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (shiftKey && lastIndex.current >= 0 && index >= 0) {
+        const start = Math.min(lastIndex.current, index);
+        const end = Math.max(lastIndex.current, index);
+        for (let cursor = start; cursor <= end; cursor += 1) {
+          const id = visible[cursor]?.employeeUid;
+          if (id) next.add(id);
+        }
+      } else if (next.has(uid)) {
+        next.delete(uid);
+      } else if (uid) {
+        next.add(uid);
+      }
+      return next;
+    });
+    if (index >= 0) lastIndex.current = index;
+  };
+
+  return (
+    <div className="space-y-3 border border-cl-border rounded-md p-3">
+      <p className="text-xs text-cl-muted">
+        {t('requests.staffHint')}
+        {' '}
+        {t('requests.staffSelected', { count: selected.size })}
+      </p>
+      {available.length === 0 ? (
+        <p className="text-sm text-cl-muted">{t('requests.allOnRequest')}</p>
+      ) : (
+        <>
+          <div className="grid md:grid-cols-2 gap-3">
+            <input
+              className="cl-input"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={t('requests.staffSearch')}
+            />
+            <select
+              className="cl-input"
+              value={department}
+              onChange={(event) => setDepartment(event.target.value)}
+            >
+              <option value="">{t('common.all')}</option>
+              {departments.map((name) => (
+                <option key={name} value={name}>{name}</option>
+              ))}
+            </select>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className="cl-btn-ghost text-xs"
+              onClick={() => setSelected((prev) => {
+                const next = new Set(prev);
+                visible.forEach((person) => next.add(person.employeeUid));
+                return next;
+              })}
+            >
+              {t('requests.selectVisible')}
+            </button>
+            <button type="button" className="cl-btn-ghost text-xs" onClick={() => setSelected(new Set())}>
+              {t('requests.clear')}
+            </button>
+          </div>
+          <div className="border border-cl-border rounded-md max-h-56 overflow-y-auto">
+            {visible.length === 0 ? (
+              <p className="p-4 text-sm text-cl-muted">{t('requests.noStaffMatch')}</p>
+            ) : (
+              <ul className="divide-y divide-cl-border/60">
+                {visible.map((person) => {
+                  const checked = selected.has(person.employeeUid);
+                  return (
+                    <li key={person.employeeUid}>
+                      <button
+                        type="button"
+                        aria-pressed={checked}
+                        className={`flex w-full items-center gap-3 px-3 py-2 text-left border-l-2 ${
+                          checked
+                            ? 'border-l-cl-accent text-cl-fg'
+                            : 'border-l-transparent text-cl-muted hover:text-cl-fg'
+                        }`}
+                        onClick={(event) => toggle(person.employeeUid, event.shiftKey)}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`flex h-4 w-4 shrink-0 items-center justify-center border text-[10px] ${
+                            checked ? 'border-cl-accent bg-cl-accent' : 'border-cl-border'
+                          }`}
+                          style={checked ? { color: 'var(--cl-accent-ink)' } : undefined}
+                        >
+                          {checked ? '✓' : ''}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-sm font-medium text-cl-fg truncate">{staffName(person)}</span>
+                          <span className="block text-xs text-cl-muted truncate">
+                            {[person.employeeEmail, person.department].filter(Boolean).join(' · ') || '—'}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+          {chosen.length > 0 && (
+            <ul className="flex flex-wrap gap-2">
+              {chosen.map((person) => (
+                <li key={person.employeeUid}>
+                  <button type="button" className="cl-btn-ghost text-xs" onClick={() => toggle(person.employeeUid)}>
+                    {staffName(person)} ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className="cl-btn-ghost text-xs" disabled={busy} onClick={onCancel}>
+          {t('common.cancel')}
+        </button>
+        <button
+          type="button"
+          className="cl-btn-primary text-xs px-3 py-2"
+          disabled={busy || selected.size === 0}
+          onClick={() => onAdd([...selected])}
+        >
+          {busy
+            ? t('requests.adding')
+            : selected.size
+              ? t('requests.addFor', { count: selected.size })
+              : t('requests.addPeople')}
+        </button>
+      </div>
+    </div>
+  );
 }
 
 export default function TrainingRequestPage() {
@@ -70,9 +241,12 @@ export default function TrainingRequestPage() {
   const [completingId, setCompletingId] = useState('');
   const [removingId, setRemovingId] = useState('');
   const [confirmingId, setConfirmingId] = useState('');
+  const [addingId, setAddingId] = useState('');
+  const [completionNotes, setCompletionNotes] = useState('');
   const [removeKey, setRemoveKey] = useState('');
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const lastStaffIndex = useRef(-1);
 
   const loadRequests = async () => {
     const response = await fetchTrainingRequests();
@@ -142,6 +316,11 @@ export default function TrainingRequestPage() {
   const completedPeople = completedGroups.reduce((sum, group) => sum + group.people.length, 0);
   const selectedCourse = catalogue.find((course) => course.id === courseId) || null;
   const adHoc = courseId === AD_HOC_COURSE;
+  const selectedPeople = useMemo(() => (
+    staff
+      .filter((person) => selected.has(person.employeeUid))
+      .sort((a, b) => staffName(a).localeCompare(staffName(b), locale, { sensitivity: 'base' }))
+  ), [staff, selected, locale]);
 
   const selectTab = (next) => {
     setTab(next);
@@ -149,6 +328,24 @@ export default function TrainingRequestPage() {
     setMessage('');
     setConfirmingId('');
     setRemoveKey('');
+    setAddingId('');
+  };
+
+  const onAddPeople = async (id, employeeUids) => {
+    setSaving(true);
+    setError('');
+    setMessage('');
+    try {
+      const response = await addTrainingRequestPeople(id, employeeUids);
+      if (!response.ok) throw new Error(response.error || 'Failed to add people to the request.');
+      setAddingId('');
+      setMessage(t('requests.added'));
+      await loadRequests();
+    } catch (err) {
+      setError(err.message || 'Failed to add people to the request.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const onRemove = async (id, employeeUid = '') => {
@@ -159,7 +356,9 @@ export default function TrainingRequestPage() {
       const response = await deleteTrainingRequest(id, employeeUid);
       if (!response.ok) throw new Error(response.error || 'Failed to remove the training request.');
       setRemoveKey('');
-      setMessage(t('requests.removed'));
+      setMessage(employeeUid && response.removed === 'person'
+        ? t('requests.personRemoved')
+        : t('requests.removed'));
       await loadRequests();
     } catch (err) {
       setError(err.message || 'Failed to remove the training request.');
@@ -168,14 +367,26 @@ export default function TrainingRequestPage() {
     }
   };
 
-  const togglePerson = (uid) => {
+  const togglePerson = (uid, shiftKey = false) => {
     setError('');
+    const index = filteredStaff.findIndex((person) => person.employeeUid === uid);
     setSelected((prev) => {
       const next = new Set(prev);
-      if (next.has(uid)) next.delete(uid);
-      else next.add(uid);
+      if (shiftKey && lastStaffIndex.current >= 0 && index >= 0) {
+        const start = Math.min(lastStaffIndex.current, index);
+        const end = Math.max(lastStaffIndex.current, index);
+        for (let cursor = start; cursor <= end; cursor += 1) {
+          const id = filteredStaff[cursor]?.employeeUid;
+          if (id) next.add(id);
+        }
+      } else if (next.has(uid)) {
+        next.delete(uid);
+      } else if (uid) {
+        next.add(uid);
+      }
       return next;
     });
+    if (index >= 0) lastStaffIndex.current = index;
   };
 
   const selectVisible = () => {
@@ -228,17 +439,18 @@ export default function TrainingRequestPage() {
     }
   };
 
-  const onComplete = async (id) => {
+  const onComplete = async (id, done = '') => {
     setCompletingId(id);
     setError('');
     setMessage('');
     try {
-      const response = await completeTrainingRequest(id);
+      const response = await completeTrainingRequest(id, done);
       if (!response.ok) {
         await loadRequests();
         throw new Error(response.error || 'Failed to complete the request.');
       }
       setConfirmingId('');
+      setCompletionNotes('');
       setMessage(t('requests.markedComplete'));
       setTab('completed');
       await loadRequests();
@@ -250,15 +462,15 @@ export default function TrainingRequestPage() {
   };
 
   const tabClass = (id) => (
-    `px-3 py-2 rounded-lg text-sm font-medium border transition-colors ${
+    `px-2.5 py-1.5 text-sm border-b-2 transition-colors ${
       tab === id
-        ? 'bg-cl-accent/20 text-[#c7cbf5] border-cl-accent/40'
-        : 'text-cl-muted hover:text-cl-fg hover:bg-white/[0.04] border-transparent'
+        ? 'text-cl-fg border-cl-accent font-medium'
+        : 'text-cl-muted hover:text-cl-fg border-transparent'
     }`
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div>
         <h2 className="text-xl font-semibold text-cl-fg">{t('requests.title')}</h2>
         <p className="text-sm text-cl-muted mt-1 max-w-3xl">{t('requests.subtitle')}</p>
@@ -271,7 +483,7 @@ export default function TrainingRequestPage() {
         <button type="button" role="tab" aria-selected={tab === 'open'} className={tabClass('open')} onClick={() => selectTab('open')}>
           {t('requests.tabOpen')}
           {openRequests.length > 0 && (
-            <span className="ml-2 inline-flex min-w-[1.25rem] justify-center rounded-full bg-cl-accent/25 px-1.5 text-xs text-[#c7cbf5]">
+            <span className="ml-2 font-mono text-xs tabular-nums text-cl-muted">
               {openRequests.length}
             </span>
           )}
@@ -287,7 +499,7 @@ export default function TrainingRequestPage() {
       {loading ? (
         <p className="text-sm text-cl-muted">{t('requests.loading')}</p>
       ) : tab === 'new' ? (
-        <form onSubmit={onSubmit} className="cl-card p-5 space-y-5">
+        <form onSubmit={onSubmit} className="cl-card p-4 space-y-4">
           <label className="block text-sm space-y-1.5">
             <span className="text-cl-muted">{t('requests.fieldCourse')}</span>
             <select
@@ -377,7 +589,7 @@ export default function TrainingRequestPage() {
               </label>
             </div>
 
-            <div className="border border-cl-border rounded-xl max-h-72 overflow-y-auto">
+            <div className="border border-cl-border rounded-md max-h-72 overflow-y-auto">
               {staff.length === 0 ? (
                 <p className="p-4 text-sm text-cl-muted">{t('requests.noStaff')}</p>
               ) : filteredStaff.length === 0 ? (
@@ -388,30 +600,53 @@ export default function TrainingRequestPage() {
                     const checked = selected.has(person.employeeUid);
                     return (
                       <li key={person.employeeUid}>
-                        <label
-                          className={`flex items-center gap-3 px-4 py-3 cursor-pointer ${
-                            checked ? 'bg-cl-accent/10' : 'hover:bg-white/[0.03]'
+                        <button
+                          type="button"
+                          aria-pressed={checked}
+                          className={`flex w-full items-center gap-3 px-4 py-3 text-left border-l-2 ${
+                            checked
+                              ? 'border-l-cl-accent text-cl-fg'
+                              : 'border-l-transparent text-cl-muted hover:text-cl-fg'
                           }`}
+                          onClick={(event) => togglePerson(person.employeeUid, event.shiftKey)}
                         >
-                          <input
-                            type="checkbox"
-                            className="w-4 h-4 accent-indigo-500"
-                            checked={checked}
-                            onChange={() => togglePerson(person.employeeUid)}
-                          />
+                          <span
+                            aria-hidden="true"
+                            className={`flex h-4 w-4 shrink-0 items-center justify-center border text-[10px] ${
+                              checked ? 'border-cl-accent bg-cl-accent' : 'border-cl-border'
+                            }`}
+                            style={checked ? { color: 'var(--cl-accent-ink)' } : undefined}
+                          >
+                            {checked ? '✓' : ''}
+                          </span>
                           <span className="min-w-0">
                             <span className="block text-sm font-medium text-cl-fg truncate">{staffName(person)}</span>
                             <span className="block text-xs text-cl-muted truncate">
                               {[person.employeeEmail, person.department].filter(Boolean).join(' · ') || '—'}
                             </span>
                           </span>
-                        </label>
+                        </button>
                       </li>
                     );
                   })}
                 </ul>
               )}
             </div>
+            {selectedPeople.length > 0 && (
+              <ul className="flex flex-wrap gap-2">
+                {selectedPeople.map((person) => (
+                  <li key={person.employeeUid}>
+                    <button
+                      type="button"
+                      className="cl-btn-ghost text-xs"
+                      onClick={() => togglePerson(person.employeeUid)}
+                    >
+                      {staffName(person)} ×
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
           <fieldset className="space-y-2">
@@ -457,12 +692,13 @@ export default function TrainingRequestPage() {
       ) : tab === 'open' ? (
         <div className="space-y-3">
           {openRequests.length === 0 ? (
-            <div className="cl-card p-8 text-center text-sm text-cl-muted">{t('requests.emptyOpen')}</div>
+            <div className="cl-card p-4 text-center text-sm text-cl-muted">{t('requests.emptyOpen')}</div>
           ) : openRequests.map((request) => {
             const confirming = confirmingId === request.id;
             const completing = completingId === request.id;
             const removing = removingId === request.id;
             const confirmingRemove = removeKey === request.id;
+            const adding = addingId === request.id;
             return (
               <article key={request.id} className="cl-card p-4 space-y-3">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -476,23 +712,62 @@ export default function TrainingRequestPage() {
                       ].filter(Boolean).join(' · ')}
                     </p>
                   </div>
-                  <span className={`cl-badge ${priorityBadge(request.priority)}`}>
+                  <StatusBadge status={request.priority}>
                     {t(PRIORITY_LABEL[request.priority] || PRIORITY_LABEL.medium)}
-                  </span>
+                  </StatusBadge>
                 </div>
 
                 <ul className="space-y-1">
-                  {(request.people || []).map((person, index) => (
-                    <li key={`${person.employeeUid || 'person'}-${index}`} className="text-sm text-cl-fg">
-                      {staffName(person)}
-                      {(person.department || person.employeeEmail) && (
-                        <span className="text-cl-muted">
-                          {' · '}
-                          {[person.department, person.employeeEmail].filter(Boolean).join(' · ')}
+                  {(request.people || []).map((person, index) => {
+                    const personKey = `${request.id}:${person.employeeUid || index}`;
+                    const confirmingPerson = removeKey === personKey;
+                    return (
+                      <li key={personKey} className="flex flex-wrap items-center justify-between gap-2 text-sm text-cl-fg">
+                        <span className="min-w-0">
+                          {staffName(person)}
+                          {(person.department || person.employeeEmail) && (
+                            <span className="text-cl-muted">
+                              {' · '}
+                              {[person.department, person.employeeEmail].filter(Boolean).join(' · ')}
+                            </span>
+                          )}
                         </span>
-                      )}
-                    </li>
-                  ))}
+                        {confirmingPerson ? (
+                          <span className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              className="cl-btn-ghost text-xs"
+                              disabled={removing}
+                              onClick={() => setRemoveKey('')}
+                            >
+                              {t('common.cancel')}
+                            </button>
+                            <button
+                              type="button"
+                              className="cl-btn-ghost text-xs text-rose-300 border-rose-400/40 hover:bg-rose-500/10"
+                              disabled={removing || !person.employeeUid}
+                              onClick={() => onRemove(request.id, person.employeeUid)}
+                            >
+                              {removing ? t('action.removing') : t('action.confirmRemove')}
+                            </button>
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="cl-btn-ghost text-xs text-rose-300 border-rose-400/30 hover:bg-rose-500/10"
+                            disabled={Boolean(completingId || removingId || saving)}
+                            onClick={() => {
+                              setConfirmingId('');
+                              setAddingId('');
+                              setRemoveKey(personKey);
+                            }}
+                          >
+                            {t('common.remove')}
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
 
                 <p className="text-xs text-cl-muted">
@@ -503,25 +778,53 @@ export default function TrainingRequestPage() {
                   <p className="text-sm text-cl-fg whitespace-pre-wrap break-words">{request.notes}</p>
                 )}
 
-                <div className="flex flex-wrap items-center gap-2">
+                {adding && (
+                  <AddPeoplePanel
+                    staff={staff}
+                    people={request.people}
+                    busy={saving}
+                    locale={locale}
+                    t={t}
+                    onCancel={() => setAddingId('')}
+                    onAdd={(employeeUids) => onAddPeople(request.id, employeeUids)}
+                  />
+                )}
+
+                <div className={confirming ? 'space-y-2' : 'flex flex-wrap items-center gap-2'}>
                   {confirming ? (
                     <>
-                      <button
-                        type="button"
-                        className="cl-btn-ghost text-xs"
-                        disabled={completing}
-                        onClick={() => setConfirmingId('')}
-                      >
-                        {t('common.cancel')}
-                      </button>
-                      <button
-                        type="button"
-                        className="cl-btn-primary text-xs px-3 py-2"
-                        disabled={completing}
-                        onClick={() => onComplete(request.id)}
-                      >
-                        {completing ? t('requests.markingComplete') : t('requests.confirmComplete')}
-                      </button>
+                      <label className="block text-sm space-y-1.5">
+                        <span className="text-cl-muted">{t('requests.doneLabel')}</span>
+                        <textarea
+                          className="cl-input min-h-[80px]"
+                          value={completionNotes}
+                          onChange={(event) => setCompletionNotes(event.target.value)}
+                          placeholder={t('requests.donePlaceholder')}
+                          maxLength={2000}
+                          disabled={completing}
+                        />
+                      </label>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          className="cl-btn-ghost text-xs"
+                          disabled={completing}
+                          onClick={() => {
+                            setConfirmingId('');
+                            setCompletionNotes('');
+                          }}
+                        >
+                          {t('common.cancel')}
+                        </button>
+                        <button
+                          type="button"
+                          className="cl-btn-primary text-xs px-3 py-2"
+                          disabled={completing}
+                          onClick={() => onComplete(request.id, completionNotes.trim())}
+                        >
+                          {completing ? t('requests.markingComplete') : t('requests.confirmComplete')}
+                        </button>
+                      </div>
                     </>
                   ) : confirmingRemove ? (
                     <>
@@ -547,9 +850,24 @@ export default function TrainingRequestPage() {
                       <button
                         type="button"
                         className="cl-btn-ghost text-xs"
-                        disabled={Boolean(completingId || removingId)}
+                        disabled={Boolean(completingId || removingId || saving)}
                         onClick={() => {
                           setRemoveKey('');
+                          setCompletionNotes('');
+                          setConfirmingId('');
+                          setAddingId(adding ? '' : request.id);
+                        }}
+                      >
+                        {t('requests.addPeople')}
+                      </button>
+                      <button
+                        type="button"
+                        className="cl-btn-ghost text-xs"
+                        disabled={Boolean(completingId || removingId || saving)}
+                        onClick={() => {
+                          setRemoveKey('');
+                          setAddingId('');
+                          setCompletionNotes('');
                           setConfirmingId(request.id);
                         }}
                       >
@@ -558,9 +876,10 @@ export default function TrainingRequestPage() {
                       <button
                         type="button"
                         className="cl-btn-ghost text-xs text-rose-300 border-rose-400/30 hover:bg-rose-500/10"
-                        disabled={Boolean(completingId || removingId)}
+                        disabled={Boolean(completingId || removingId || saving)}
                         onClick={() => {
                           setConfirmingId('');
+                          setAddingId('');
                           setRemoveKey(request.id);
                         }}
                       >
@@ -589,7 +908,7 @@ export default function TrainingRequestPage() {
             </p>
           )}
           {completedGroups.length === 0 ? (
-            <div className="cl-card p-8 text-center text-sm text-cl-muted">{t('requests.emptyCompleted')}</div>
+            <div className="cl-card p-4 text-center text-sm text-cl-muted">{t('requests.emptyCompleted')}</div>
           ) : completedGroups.map((group) => (
             <section key={group.key} className="cl-card overflow-hidden">
               <header className="px-4 py-3 border-b border-cl-border flex flex-wrap items-center justify-between gap-2">
@@ -618,9 +937,9 @@ export default function TrainingRequestPage() {
                         </p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className={`cl-badge ${priorityBadge(person.priority)}`}>
+                        <StatusBadge status={person.priority}>
                           {t(PRIORITY_LABEL[person.priority] || PRIORITY_LABEL.medium)}
-                        </span>
+                        </StatusBadge>
                         {confirmingRemove ? (
                           <>
                             <button
@@ -656,17 +975,25 @@ export default function TrainingRequestPage() {
                       {requesterText(person, t)}
                       {person.createdAt ? ` · ${t('requests.requestedOn', { date: formatDate(person.createdAt) })}` : ''}
                       {person.completedAt ? ` · ${t('requests.completedOn', { date: formatDate(person.completedAt) })}` : ''}
-                      {person.completedByName ? ` · ${t('requests.completedBy', { name: person.completedByName })}` : ''}
                     </p>
+                    {person.completedByName && (
+                      <p className="text-sm text-cl-fg mt-2">{t('requests.completedBy', { name: person.completedByName })}</p>
+                    )}
                     {person.notes && (
                       <p className="text-sm text-cl-fg mt-2 whitespace-pre-wrap break-words">{person.notes}</p>
+                    )}
+                    {person.completionNotes && (
+                      <p className="text-sm text-cl-fg mt-2 whitespace-pre-wrap break-words">
+                        <span className="text-cl-muted">{t('requests.doneLabel')}: </span>
+                        {person.completionNotes}
+                      </p>
                     )}
                     {person.sharePointWebUrl ? (
                       <a
                         href={person.sharePointWebUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-block text-sm text-cl-accent hover:text-cl-accent-bright mt-2"
+                        className="inline-block text-sm text-cl-fg underline underline-offset-2 mt-2"
                       >
                         {t('common.certificate')}
                       </a>

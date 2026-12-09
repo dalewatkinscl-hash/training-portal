@@ -1,20 +1,37 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { fetchTrainingMatrix } from '../lib/api';
-import { statusTone } from '../lib/training';
+import StatStrip from '../components/StatStrip';
+import StatusBadge from '../components/StatusBadge';
 import { useI18n } from '../i18n/LanguageProvider';
+
+const EXCLUDE_KEY = 'training-matrix-expiry-exclusions';
+
+function readExcluded() {
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(EXCLUDE_KEY) || '[]');
+    if (!Array.isArray(raw)) return new Set();
+    return new Set(raw.map((item) => String(item || '').trim()).filter(Boolean));
+  } catch {
+    return new Set();
+  }
+}
 
 export default function MatrixPage() {
   const { t, locale, formatDate, formatStatus, formatSource, formatCourseType } = useI18n();
   const [rows, setRows] = useState([]);
   const [departments, setDepartments] = useState([]);
   const [courseNames, setCourseNames] = useState([]);
+  const [allCourseNames, setAllCourseNames] = useState([]);
   const [totals, setTotals] = useState(null);
   const [q, setQ] = useState('');
   const [department, setDepartment] = useState('');
   const [course, setCourse] = useState('');
   const [status, setStatus] = useState('');
   const [courseType, setCourseType] = useState('');
+  const [excluded, setExcluded] = useState(readExcluded);
+  const [appliedExcluded, setAppliedExcluded] = useState(() => [...readExcluded()]);
+  const [excludeQuery, setExcludeQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [pdfBusy, setPdfBusy] = useState('');
   const [error, setError] = useState('');
@@ -25,7 +42,9 @@ export default function MatrixPage() {
     setRows(response.rows || []);
     setDepartments(response.departments || []);
     setCourseNames(response.courseNames || []);
+    setAllCourseNames(response.allCourseNames || response.courseNames || []);
     setTotals(response.totals || null);
+    setAppliedExcluded(Array.isArray(params.excludeCourses) ? params.excludeCourses : []);
   };
 
   useEffect(() => {
@@ -33,7 +52,7 @@ export default function MatrixPage() {
     (async () => {
       try {
         setLoading(true);
-        await load();
+        await load({ excludeCourses: [...excluded] });
       } catch (err) {
         if (!cancelled) setError(err.message || 'Failed to load matrix.');
       } finally {
@@ -50,7 +69,13 @@ export default function MatrixPage() {
     setLoading(true);
     setError('');
     try {
-      await load({ q, department, course, status, courseType });
+      const excludeCourses = [...excluded];
+      try {
+        window.localStorage.setItem(EXCLUDE_KEY, JSON.stringify(excludeCourses));
+      } catch {
+        // The expiry check still applies for this view if storage is blocked.
+      }
+      await load({ q, department, course, status, courseType, excludeCourses });
     } catch (err) {
       setError(err.message || 'Failed to load matrix.');
     } finally {
@@ -72,6 +97,9 @@ export default function MatrixPage() {
       course && t('matrix.pdfCourse', { course }),
       status && t('matrix.pdfStatus', { status: formatStatus(status) }),
       courseType && t('matrix.pdfType', { type: formatCourseType(courseType) }),
+      appliedExcluded.length && t('matrix.pdfExclude', {
+        courses: [...appliedExcluded].sort((a, b) => a.localeCompare(b)).join(', '),
+      }),
     ].filter(Boolean);
 
     doc.setFontSize(16);
@@ -158,8 +186,28 @@ export default function MatrixPage() {
     }
   };
 
+  const courseOptions = useMemo(() => {
+    const names = new Set([...allCourseNames, ...excluded]);
+    return [...names]
+      .filter(Boolean)
+      .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+  }, [allCourseNames, excluded]);
+
+  const visibleCourses = courseOptions.filter((name) => (
+    name.toLowerCase().includes(excludeQuery.trim().toLowerCase())
+  ));
+
+  const toggleExcluded = (name) => {
+    setExcluded((prev) => {
+      const next = new Set(prev);
+      if (next.has(name)) next.delete(name);
+      else next.add(name);
+      return next;
+    });
+  };
+
   return (
-    <div className="space-y-6 max-w-none">
+    <div className="space-y-4 max-w-none">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold text-cl-fg">{t('matrix.title')}</h2>
@@ -191,20 +239,15 @@ export default function MatrixPage() {
       </div>
 
       {totals && (
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-          {[
+        <StatStrip
+          items={[
             [t('matrix.rows'), totals.rows],
             [t('employees.count'), totals.employees],
             [t('stats.valid'), totals.valid],
             [t('stats.expiringSoon'), totals.expiringSoon],
             [t('stats.expired'), totals.expired],
-          ].map(([label, value]) => (
-            <div key={label} className="cl-card p-4">
-              <div className="text-xs uppercase tracking-wider text-cl-muted mb-2">{label}</div>
-              <div className="text-2xl font-semibold text-cl-fg">{value ?? 0}</div>
-            </div>
-          ))}
-        </div>
+          ]}
+        />
       )}
 
       <form onSubmit={applyFilters} className="cl-card p-4 grid md:grid-cols-3 xl:grid-cols-6 gap-3">
@@ -253,6 +296,65 @@ export default function MatrixPage() {
             <option value="additional">{t('courseType.additional')}</option>
           </select>
         </label>
+        <div className="md:col-span-3 xl:col-span-6 space-y-2">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <p className="text-xs text-cl-muted">{t('matrix.excludeExpiry')}</p>
+              <p className="text-xs text-cl-muted mt-1">{t('matrix.excludeExpiryHint')}</p>
+            </div>
+            {excluded.size > 0 && (
+              <button
+                type="button"
+                className="cl-btn-ghost text-xs"
+                onClick={() => setExcluded(new Set())}
+              >
+                {t('matrix.excludeClear')}
+              </button>
+            )}
+          </div>
+          <input
+            className="cl-input w-full"
+            value={excludeQuery}
+            onChange={(event) => setExcludeQuery(event.target.value)}
+            placeholder={t('matrix.excludeSearch')}
+          />
+          <div className="border border-cl-border rounded-md max-h-48 overflow-y-auto">
+            {courseOptions.length === 0 ? (
+              <p className="p-3 text-sm text-cl-muted">{t('matrix.excludeEmpty')}</p>
+            ) : visibleCourses.length === 0 ? (
+              <p className="p-3 text-sm text-cl-muted">{t('matrix.excludeNone')}</p>
+            ) : (
+              <ul className="grid sm:grid-cols-2 xl:grid-cols-3">
+                {visibleCourses.map((name) => {
+                  const checked = excluded.has(name);
+                  return (
+                    <li key={name} className="border-b border-cl-border/50">
+                      <label className={`flex items-center gap-2.5 px-3 py-2 cursor-pointer ${
+                        checked ? 'bg-cl-accent/10' : 'hover:bg-white/[0.03]'
+                      }`}
+                      >
+                        <input
+                          type="checkbox"
+                          className="w-4 h-4"
+                          checked={checked}
+                          onChange={() => toggleExcluded(name)}
+                        />
+                        <span className="text-sm text-cl-fg">{name}</span>
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+          {appliedExcluded.length > 0 && (
+            <p className="text-xs text-cl-muted">
+              {appliedExcluded.length === 1
+                ? t('matrix.excludeActiveOne')
+                : t('matrix.excludeActive', { count: appliedExcluded.length })}
+            </p>
+          )}
+        </div>
         <div className="flex items-end md:col-span-3 xl:col-span-6">
           <button type="submit" className="cl-btn-primary" disabled={loading}>
             {loading ? t('common.loading') : t('common.applyFilters')}
@@ -293,7 +395,7 @@ export default function MatrixPage() {
                       {row.employeeUid ? (
                         <Link
                           to={`/employees/${encodeURIComponent(row.employeeUid)}`}
-                          className="text-cl-fg hover:text-cl-accent-bright font-medium"
+                          className="text-cl-fg hover:underline font-medium"
                         >
                           {row.employeeName || '—'}
                         </Link>
@@ -308,19 +410,17 @@ export default function MatrixPage() {
                         <div className="text-xs text-cl-muted">{t('common.level', { level: row.courseLevel })}</div>
                       )}
                       {row.coveredByCourseTitle && (
-                        <div className="text-xs text-sky-300/90">{t('common.coveredBy', { title: row.coveredByCourseTitle })}</div>
+                        <div className="text-xs text-cl-muted">{t('common.coveredBy', { title: row.coveredByCourseTitle })}</div>
                       )}
                     </td>
                     <td className="px-3 py-2.5 text-cl-muted whitespace-nowrap">{formatCourseType(row.courseType)}</td>
                     <td className="px-3 py-2.5 text-cl-muted whitespace-nowrap">
                       {row.validityMonths == null ? '—' : row.validityMonths}
                     </td>
-                    <td className="px-3 py-2.5 text-cl-muted whitespace-nowrap">{formatDate(row.completedAt)}</td>
-                    <td className="px-3 py-2.5 text-cl-muted whitespace-nowrap">{formatDate(row.dueDate)}</td>
-                    <td className="px-3 py-2.5">
-                      <span className={`cl-badge ${statusTone(row.status)}`}>
-                        {formatStatus(row.status)}
-                      </span>
+                    <td className="px-3 py-2 font-mono text-xs text-cl-muted whitespace-nowrap tabular-nums">{formatDate(row.completedAt)}</td>
+                    <td className="px-3 py-2 font-mono text-xs text-cl-muted whitespace-nowrap tabular-nums">{formatDate(row.dueDate)}</td>
+                    <td className="px-3 py-2">
+                      <StatusBadge status={row.status}>{formatStatus(row.status)}</StatusBadge>
                     </td>
                     <td className="px-3 py-2.5 text-cl-muted whitespace-nowrap">{formatSource(row.source)}</td>
                     <td className="px-3 py-2.5 whitespace-nowrap">

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { deleteCompletion, fetchCompletions, updateCompletion } from '../lib/api';
-import { statusTone } from '../lib/training';
+import StatusBadge from '../components/StatusBadge';
 import { useI18n } from '../i18n/LanguageProvider';
 
 function toDateInput(value) {
@@ -121,7 +121,7 @@ export default function AmendRecordsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <Link to="/admin" className="text-xs text-cl-muted hover:text-cl-fg">
@@ -192,7 +192,7 @@ export default function AmendRecordsPage() {
                           <div className="text-xs text-cl-muted font-normal">{t('common.level', { level: item.courseLevel })}</div>
                         )}
                         {item.coveredByCourseTitle && (
-                          <div className="text-xs text-sky-300/90 font-normal">
+                          <div className="text-xs text-cl-muted font-normal">
                             {t('common.coveredBy', { title: item.coveredByCourseTitle })}
                           </div>
                         )}
@@ -222,7 +222,7 @@ export default function AmendRecordsPage() {
                         )}
                       </td>
                       <td className="px-3 py-2.5">
-                        <span className={`cl-badge ${statusTone(item.status)}`}>{formatStatus(item.status)}</span>
+                        <StatusBadge status={item.status}>{formatStatus(item.status)}</StatusBadge>
                       </td>
                       <td className="px-3 py-2.5 min-w-[180px]">
                         {editing ? (

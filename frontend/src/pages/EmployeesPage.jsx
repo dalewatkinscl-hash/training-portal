@@ -1,16 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { fetchEmployees } from '../lib/api';
-import { statusTone } from '../lib/training';
+import StatStrip from '../components/StatStrip';
+import StatusBadge from '../components/StatusBadge';
 import { useI18n } from '../i18n/LanguageProvider';
-
-function overallTone(status) {
-  if (status === 'valid') return statusTone('completed');
-  if (status === 'expired') return statusTone('expired');
-  if (status === 'expiring') return 'border-amber-500/40 bg-amber-500/10 text-amber-200';
-  if (status === 'assigned') return statusTone('assigned');
-  return statusTone('');
-}
 
 export default function EmployeesPage() {
   const { t, formatStatus } = useI18n();
@@ -62,7 +55,7 @@ export default function EmployeesPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold text-cl-fg">{t('employees.title')}</h2>
@@ -76,18 +69,13 @@ export default function EmployeesPage() {
       </div>
 
       {totals && (
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
-          {[
+        <StatStrip
+          items={[
             [t('employees.count'), totals.employees],
             [t('employees.withExpired'), totals.withExpired],
             [t('stats.expiringSoon'), totals.withExpiring],
-          ].map(([label, value]) => (
-            <div key={label} className="cl-card p-4">
-              <div className="text-xs uppercase tracking-wider text-cl-muted mb-2">{label}</div>
-              <div className="text-2xl font-semibold text-cl-fg">{value ?? 0}</div>
-            </div>
-          ))}
-        </div>
+          ]}
+        />
       )}
 
       <form onSubmit={applyFilters} className="cl-card p-4 grid md:grid-cols-4 gap-3">
@@ -154,21 +142,21 @@ export default function EmployeesPage() {
                     <td className="px-4 py-3">
                       <Link
                         to={`/employees/${encodeURIComponent(employee.employeeUid)}`}
-                        className="font-medium text-cl-fg hover:text-cl-accent-bright"
+                        className="font-medium text-cl-fg hover:underline"
                       >
                         {employee.employeeName || t('common.unknown')}
                       </Link>
                       <div className="text-xs text-cl-muted mt-0.5">{employee.employeeEmail || '—'}</div>
                     </td>
                     <td className="px-4 py-3 text-cl-muted">{employee.department || '—'}</td>
-                    <td className="px-4 py-3 text-cl-fg">{employee.summary?.valid ?? 0}</td>
-                    <td className="px-4 py-3 text-amber-200">{employee.summary?.expiringSoon ?? 0}</td>
-                    <td className="px-4 py-3 text-rose-300">{employee.summary?.expired ?? 0}</td>
-                    <td className="px-4 py-3 text-cl-muted">{employee.summary?.assigned ?? 0}</td>
-                    <td className="px-4 py-3">
-                      <span className={`cl-badge ${overallTone(employee.overallStatus)}`}>
+                    <td className="px-3 py-2 text-cl-fg tabular-nums">{employee.summary?.valid ?? 0}</td>
+                    <td className="px-3 py-2 text-cl-fg tabular-nums">{employee.summary?.expiringSoon ?? 0}</td>
+                    <td className="px-3 py-2 text-cl-fg tabular-nums">{employee.summary?.expired ?? 0}</td>
+                    <td className="px-3 py-2 text-cl-muted tabular-nums">{employee.summary?.assigned ?? 0}</td>
+                    <td className="px-3 py-2">
+                      <StatusBadge status={employee.overallStatus}>
                         {formatStatus(employee.overallStatus)}
-                      </span>
+                      </StatusBadge>
                     </td>
                   </tr>
                 ))
