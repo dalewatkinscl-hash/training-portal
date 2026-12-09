@@ -808,6 +808,17 @@ function withAssessmentLinks(completions, links, options = {}) {
     if (!link) return item;
     if (!includeActions) {
       if (!link.trainerLed) return item;
+      const subjectUid = employeeUid || item.employeeUid || '';
+      if (forTrainer && link.conductAssessmentUrl && subjectUid) {
+        return {
+          ...item,
+          trainerLed: true,
+          assessmentQuizId: link.assessmentQuizId,
+          assessmentQuizTitle: link.assessmentQuizTitle,
+          assessmentUrl: null,
+          conductAssessmentUrl: `${link.conductAssessmentUrl}&employee=${encodeURIComponent(subjectUid)}`,
+        };
+      }
       return {
         ...item,
         trainerLed: true,
@@ -1678,7 +1689,7 @@ app.get('/api/me/records', async (req, res) => {
     withCourseTiers(snap.docs.map(serializeCompletion), courseIndex),
     links,
     {
-      forTrainer: viewingSelf && canTrain(auth.role),
+      forTrainer: canTrain(auth.role),
       employeeUid: target.uid,
       includeActions: viewingSelf,
     },
